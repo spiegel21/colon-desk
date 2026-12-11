@@ -1,3 +1,8 @@
 .env
 __pycache__/
 site/data/
+site/lab/
+calendar-lab/site/
+calendar-lab/.bccr_token
+calendar-lab/data/.last_fetch
+.pytest_cache/

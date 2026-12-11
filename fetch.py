@@ -86,7 +86,16 @@ def token() -> str:
     return tok
 
 
-def get(path: str, params: dict[str, str], tok: str, retries: int = 4) -> dict:
+# BCCR's gateway answers HTTP 429 once a token sends ~15 requests in half a minute, and this
+# script sends ~50 (metadata + series per indicator, plus the tables). So requests are paced,
+# and a 429 waits for the server's Retry-After or a growing backoff before trying again.
+PACE_S = 2.5                       # minimum gap between requests
+RETRY_WAITS = (15, 30, 60, 120)    # seconds; used when the server sends no Retry-After
+_last_call = 0.0
+
+
+def get(path: str, params: dict[str, str], tok: str) -> dict:
+    global _last_call
     url = f"{BASE}/{path}?{urllib.parse.urlencode(params)}"
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {tok}",
@@ -94,7 +103,11 @@ def get(path: str, params: dict[str, str], tok: str, retries: int = 4) -> dict:
         # The API's WAF returns an nginx 403 for the `python-requests` UA; keep a custom one.
         "User-Agent": "bccr-dashboard/1.0",
     })
-    for attempt in range(retries):
+    for attempt in range(len(RETRY_WAITS) + 1):
+        time.sleep(max(0.0, _last_call + PACE_S - time.monotonic()))
+        _last_call = time.monotonic()
+        last = attempt == len(RETRY_WAITS)
+        wait = 0 if last else RETRY_WAITS[attempt]
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
                 body = json.load(r)
@@ -104,12 +117,16 @@ def get(path: str, params: dict[str, str], tok: str, retries: int = 4) -> dict:
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 sys.exit(f"{path}: HTTP {e.code} — token invalid/expired or subscription inactive")
-            if attempt == retries - 1:
+            if last or e.code not in (429, 500, 502, 503, 504):
                 raise
+            ra = (e.headers.get("Retry-After") or "").strip() if e.headers else ""
+            if ra.isdigit():
+                wait = max(wait, min(int(ra), 300))
+            print(f"  {path}: HTTP {e.code}, retrying in {wait}s", flush=True)
         except (urllib.error.URLError, TimeoutError):
-            if attempt == retries - 1:
+            if last:
                 raise
-        time.sleep(2 ** attempt * 2)
+        time.sleep(wait)
     raise AssertionError("unreachable")
 
 

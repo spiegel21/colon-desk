@@ -33,6 +33,14 @@ jobs:
         env:
           BCCR_TOKEN: ${{ secrets.BCCR_TOKEN }}
         run: python fetch.py
+      - name: Build the USD/CRC Calendar Lab (site/lab/)
+        working-directory: calendar-lab
+        env:
+          BCCR_TOKEN: ${{ secrets.BCCR_TOKEN }}
+        run: |
+          pip install -q -r requirements.txt pytest
+          python -m pytest -q tests
+          python -m usdcrc_lab --no-open --out ../site/lab/index.html
       # GitHub disables scheduled workflows in public repos after 60 days without commits.
       # An empty commit every ~45 days keeps the cron alive; GITHUB_TOKEN pushes don't retrigger.
       - name: Keep schedule alive
