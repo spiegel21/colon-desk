@@ -33,11 +33,12 @@ def export(df):
     i5 = int((df.date < end - pd.DateOffset(years=5)).sum())
     s = df.iloc[i5:].reset_index(drop=True)
     base = E.pos_calendar(s)
-    full = E.pos_calendar(df)
-    ye = E.stops_per_episode(df, full, E.override_long_leg(df, full, 11, -1.0))
+    # Same convention as the page: the window starts flat and the first leg is entered at
+    # the window's first VWAP, so legs cut by the start are simulated from there.
+    ye = E.stops_per_episode(s, base, E.override_long_leg(s, base, 11, -1.0))
     ref = {"start": str(s.date.min().date()), "end": str(end.date()), "n": len(s),
            "base": E.stat(base, s), "t30f40": E.stat(E.apply_exit(base, s.vwap, 30, 40), s),
-           "yearend": E.stat(ye[i5:], s)}
+           "yearend": E.stat(ye, s)}
     return data, ref
 
 
