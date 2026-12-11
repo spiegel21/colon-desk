@@ -10,7 +10,11 @@ built from the Banco Central de Costa Rica **SDDE** API
 fetch.py                       # stdlib-only: pulls every series -> site/data/series.json
 site/index.html, app.js, style.css   # the dashboard (ECharts from cdnjs), no build step
 .github/workflows/refresh.yml  # weekday cron: fetch + deploy to GitHub Pages
+calendar-lab/                  # USD/CRC Calendar Lab (backtest of the quincena strategy) -> site/lab/
 ```
+
+**▶ Calendar Lab: https://spiegel21.github.io/colon-desk/lab/** — interactive backtest of the
+USD/CRC calendar strategy on MONEX, rebuilt from the same SDDE data. See `calendar-lab/README.md`.
 
 ## Run locally
 

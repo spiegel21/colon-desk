@@ -1,0 +1,1000 @@
+<title>USD/CRC Calendar Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* Layout: desk tool. Left rail of strategy controls, right column = scoreboard → price tape → equity → analysis tabs. Stacks to one column under 980px. */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --sunk:#eaeef0; --ink:#152028; --muted:#5a6872; --line:#d9e0e4;
+  --accent:#0d6b73; --accent-ink:#ffffff;
+  --long:#1d8a5a; --short:#c4473a; --flip:#7356c9; --trail:#d9822b; --floor:#a8234a; --tp:#2a72c9; --flat:#8a959d;
+  --long-bg:rgba(29,138,90,.10); --short-bg:rgba(196,71,58,.10); --flip-bg:rgba(115,86,201,.13);
+  --good:#1d8a5a; --bad:#c4473a;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1418; --surface:#151d22; --sunk:#1b252b; --ink:#e3e9ec; --muted:#8d9ba4; --line:#26323a;
+  --accent:#3fb3bb; --accent-ink:#06191b;
+  --long:#3cc184; --short:#ec6f61; --flip:#a08bf0; --trail:#f0a04b; --floor:#e0557f; --tp:#5d9cf0; --flat:#76838c;
+  --long-bg:rgba(60,193,132,.12); --short-bg:rgba(236,111,97,.12); --flip-bg:rgba(160,139,240,.16);
+  --good:#3cc184; --bad:#ec6f61; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1418; --surface:#151d22; --sunk:#1b252b; --ink:#e3e9ec; --muted:#8d9ba4; --line:#26323a;
+  --accent:#3fb3bb; --accent-ink:#06191b;
+  --long:#3cc184; --short:#ec6f61; --flip:#a08bf0; --trail:#f0a04b; --floor:#e0557f; --tp:#5d9cf0; --flat:#76838c;
+  --long-bg:rgba(60,193,132,.12); --short-bg:rgba(236,111,97,.12); --flip-bg:rgba(160,139,240,.16);
+  --good:#3cc184; --bad:#ec6f61; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 40px}
+.wrap{max-width:1480px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
+h1{font-family:var(--f-display);font-weight:600;font-size:26px;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1 small{font-family:var(--f-mono);font-weight:500;font-size:13px;color:var(--muted);margin-left:8px;letter-spacing:0}
+.sub{color:var(--muted);max-width:78ch;margin:4px 0 0}
+.meta{font-family:var(--f-mono);font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.meta b{color:var(--ink);font-weight:500}
+.grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+aside.controls{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:4px 0}
+@media (max-width:980px){aside.controls{position:static;max-height:none}}
+fieldset{border:0;border-bottom:1px solid var(--line);margin:0;padding:12px 16px;display:flex;flex-direction:column;gap:9px}
+fieldset:last-child{border-bottom:0}
+legend{float:left;width:100%;padding:0;margin-bottom:2px;font-family:var(--f-display);font-size:12px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+legend+*{clear:both}
+.row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.row label{flex:1;min-width:0}
+.row .hint{font-size:11.5px;color:var(--muted)}
+input[type=number],input[type=date],select{font-family:var(--f-mono);font-size:13px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:5px 7px;min-width:0}
+input[type=number]{width:78px;text-align:right}
+input[type=date]{width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,.chip:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0}
+input:disabled{opacity:.45}
+.check{display:flex;align-items:center;gap:7px;cursor:pointer}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dates label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+.btnrow{display:flex;flex-wrap:wrap;gap:5px}
+button{font-family:var(--f-body);font-size:12.5px;cursor:pointer;border-radius:5px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);padding:4px 9px}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px}
+.months{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer;width:100%;height:100%}
+.chip span{display:block;text-align:center;font-family:var(--f-mono);font-size:11.5px;padding:4px 0;border-radius:4px;border:1px solid var(--line);background:var(--accent);color:var(--accent-ink)}
+.chip input:not(:checked)+span{background:var(--sunk);color:var(--muted);text-decoration:line-through}
+.sub-block{border-left:2px solid var(--flip);padding-left:10px;display:flex;flex-direction:column;gap:8px}
+.sub-block[aria-disabled=true]{opacity:.45;pointer-events:none}
+main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:0;overflow:hidden}
+.kpi{padding:11px 14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi .k{font-family:var(--f-display);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.kpi .v{font-family:var(--f-mono);font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .d{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.card{padding:12px 14px 10px}
+.card h2{font-family:var(--f-display);font-size:15px;font-weight:600;letter-spacing:.02em;margin:0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card h2 .note{font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted);letter-spacing:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:6px 0 2px}
+.legend i{display:inline-block;width:14px;height:10px;vertical-align:-1px;margin-right:5px;border-radius:2px}
+.legend i.ln{height:0;border-top:2px dashed;border-radius:0;vertical-align:3px}
+.chart{width:100%;min-width:0}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 12px;font-family:var(--f-display);font-size:13.5px;font-weight:600;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.tabpane{padding:12px 14px 16px;display:flex;flex-direction:column;gap:14px}
+.tabpane[hidden]{display:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.tablewrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--sunk);font-family:var(--f-display);font-weight:600;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);cursor:default}
+th.sort{cursor:pointer}
+td{font-family:var(--f-mono)}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+tbody tr:hover{background:var(--sunk)}
+tr.click{cursor:pointer}
+tr.cur td{background:var(--flip-bg)}
+.tag{display:inline-block;font-family:var(--f-mono);font-size:11px;padding:1px 6px;border-radius:3px;border:1px solid currentColor}
+.t-long{color:var(--long)} .t-short{color:var(--short)} .t-flip{color:var(--flip)}
+.t-trail{color:var(--trail)} .t-floor{color:var(--floor)} .t-tp{color:var(--tp)} .t-calendar,.t-open,.t-window{color:var(--flat)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.prose{color:var(--muted);font-size:13px;max-width:92ch;margin:0}
+.prose b{color:var(--ink);font-weight:600}
+.statline{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat{background:var(--sunk);border-radius:6px;padding:9px 11px}
+.stat .k{font-size:11.5px;color:var(--muted)}
+.stat .v{font-family:var(--f-mono);font-size:16px;font-weight:600}
+.stat .s{font-size:11.5px;color:var(--muted)}
+.foot{color:var(--muted);font-size:12px;max-width:110ch}
+.foot code{font-family:var(--f-mono);font-size:11.5px}
+.loading{padding:30px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>USD/CRC Calendar Lab <small>MONEX · VWAP-to-VWAP</small></h1>
+      <p class="sub">The quincena rule: SHORT USD from <b id="hdrPre">6</b> sessions before the mid-month IVA (D-104) deadline through the deadline, LONG the rest of the month. Change the exits, flip on a stop, drop months or legs, and compare against the production configuration (trail 30 bps, hard floor 40 bps, flat on stop).</p>
+    </div>
+    <div class="meta"><span>Data <b id="metaData">—</b></span><span>Window <b id="metaWin">—</b></span><span>Basis <b>231 sess/yr</b></span></div>
+  </header>
+
+  <div class="grid">
+    <aside class="controls panel" aria-label="Strategy settings">
+      <fieldset>
+        <legend>Window</legend>
+        <div class="dates">
+          <label for="start">From<input type="date" id="start"></label>
+          <label for="end">To<input type="date" id="end"></label>
+        </div>
+        <div class="btnrow" id="winBtns">
+          <button data-y="1">1y</button><button data-y="2">2y</button><button data-y="3">3y</button><button data-y="5">5y</button><button data-y="0">All</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Scenario</legend>
+        <select id="preset" aria-label="Load a scenario">
+          <option value="">Load a scenario…</option>
+          <option value="noexit">1 · Calendar only · no stops</option>
+          <option value="prod">2 · Calendar + stops 30/40 (production)</option>
+          <option value="yearEnd">3 · Calendar + year-end + stops 30/40</option>
+          <option value="yearEndOpt">3 · Calendar + year-end + stops trained on history</option>
+          <option value="yearEndNoStops">4 · Calendar + year-end · no stops</option>
+          <option value="yearEndFlat">Year-end · flat after the Nov deadline</option>
+          <option value="flipTrail">Flip on trailing stop</option>
+          <option value="flipFloor">Flip on hard floor</option>
+          <option value="flipAny">Flip on any stop</option>
+          <option value="flipProt">Flip on any stop · flipped leg stopped too</option>
+          <option value="longOnly">Long leg only</option>
+          <option value="shortOnly">Short leg only</option>
+        </select>
+      </fieldset>
+
+      <fieldset>
+        <legend>Entry rule</legend>
+        <div class="row"><label for="pre">Short window<br><span class="hint">sessions before the deadline</span></label><input type="number" id="pre" min="1" max="15" step="1"></div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="longOn"> Trade long leg</label>
+          <label class="check"><input type="checkbox" id="shortOn"> Trade short leg</label>
+        </div>
+        <div class="row"><span class="hint">Months traded (by episode start)</span><button id="allMonths" type="button">All</button></div>
+        <div class="months" id="months"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Year end</legend>
+        <div class="row"><label for="novLeg">After the November deadline<br><span class="hint">mid-Nov to early Dec</span></label>
+          <select id="novLeg"><option value="1">Long (production)</option><option value="0">Flat</option><option value="-1">Stay short</option></select></div>
+        <div class="row"><label for="decShort">December short window<br><span class="hint">into the Dec 15 deadline</span></label>
+          <select id="decShort"><option value="-1">Short (production)</option><option value="0">Flat</option><option value="1">Long</option></select></div>
+        <p class="prose" style="font-size:12px">Stops reset at each deadline, as on every other leg. See the <b>Year end</b> tab for why.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Exits</legend>
+        <div class="row"><label class="check" for="trailOn"><input type="checkbox" id="trailOn"> Trailing stop, bps</label><input type="number" id="trail" min="1" step="5"></div>
+        <div class="row"><label for="arm">Arms after profit of, bps<br><span class="hint">0 = any profit (production)</span></label><input type="number" id="arm" min="0" step="5"></div>
+        <div class="row"><label class="check" for="floorOn"><input type="checkbox" id="floorOn"> Hard floor, bps</label><input type="number" id="floor" min="1" step="5"></div>
+        <div class="row"><label class="check" for="tpOn"><input type="checkbox" id="tpOn"> Take profit, bps</label><input type="number" id="tp" min="1" step="5"></div>
+        <p class="prose" style="font-size:12px">Stops are checked against each session's VWAP, measured from the leg's entry VWAP, as in <code>exits.apply_exit</code>.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>When a stop hits</legend>
+        <div class="seg" role="group" aria-label="Action on stop">
+          <button type="button" id="actFlat">Go flat</button><button type="button" id="actFlip">Flip</button>
+        </div>
+        <div class="sub-block" id="flipBlock">
+          <div class="row">
+            <label class="check"><input type="checkbox" id="flipOnTrail"> on trailing</label>
+            <label class="check"><input type="checkbox" id="flipOnFloor"> on floor</label>
+            <label class="check"><input type="checkbox" id="flipOnTp"> on TP</label>
+          </div>
+          <div class="row"><label for="flipSize">Flip size, × notional</label><input type="number" id="flipSize" min="0.1" max="3" step="0.25"></div>
+          <div class="row"><label class="check" for="fTrailOn"><input type="checkbox" id="fTrailOn"> Flipped-leg trail</label><input type="number" id="fTrail" min="1" step="5"></div>
+          <div class="row"><label class="check" for="fFloorOn"><input type="checkbox" id="fFloorOn"> Flipped-leg floor</label><input type="number" id="fFloor" min="1" step="5"></div>
+          <p class="prose" style="font-size:12px">The flipped leg runs until the calendar's next episode or its own stop, then goes flat. One flip per episode.</p>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Costs &amp; size</legend>
+        <div class="row"><label for="cost">Slippage, CRC per side</label><input type="number" id="cost" min="0" step="0.025"></div>
+        <div class="row"><label for="notional">Notional, USD</label><input type="number" id="notional" min="100000" step="100000" style="width:110px"></div>
+        <div class="row"><label class="check" for="carryOn"><input type="checkbox" id="carryOn"> Deposit carry, no reinvesting</label></div>
+        <div class="row"><label for="iUSD">USD deposit, % p.a.</label><input type="number" id="iUSD" min="0" step="0.25"></div>
+        <div class="row"><label for="iCRC">CRC deposit, % p.a.</label><input type="number" id="iCRC" min="0" step="0.25"></div>
+        <p class="prose" style="font-size:12px">Funded with the client's own colones, so no credit line. Long USD earns the USD rate instead of the CRC rate, and short USD the reverse, on the fixed notional. The capital also earns the CRC deposit (shown as "incl. deposits").</p>
+        <button type="button" class="primary" id="reset">Reset to production</button>
+      </fieldset>
+    </aside>
+
+    <main>
+      <section class="panel score" id="score" aria-label="Scoreboard"></section>
+
+      <section class="panel card">
+        <h2>Price tape <span class="note">session VWAP with high–low range · shading = position held · drag to zoom, double-click to reset</span></h2>
+        <div class="legend">
+          <span><i style="background:var(--long-bg);border:1px solid var(--long)"></i>Long USD</span>
+          <span><i style="background:var(--short-bg);border:1px solid var(--short)"></i>Short USD</span>
+          <span><i style="background:var(--flip-bg);border:1px solid var(--flip)"></i>Flipped leg</span>
+          <span><i class="ln" style="border-color:var(--trail)"></i>Trailing stop</span>
+          <span><i class="ln" style="border-color:var(--floor);border-top-style:dotted"></i>Hard floor</span>
+          <span><i class="ln" style="border-color:var(--tp);border-top-style:dotted"></i>Take profit</span>
+          <span>▲▼ entry · ◆ flip entry · ✕ stop exit · ○ calendar exit</span>
+        </div>
+        <div id="priceChart" class="chart" style="height:470px"><div class="loading">Loading chart library…</div></div>
+      </section>
+
+      <section class="panel card">
+        <h2>Equity &amp; drawdown <span class="note">cumulative net P&amp;L, USD · your settings vs production vs calendar-only</span></h2>
+        <div id="eqChart" class="chart" style="height:380px"></div>
+      </section>
+
+      <section class="panel">
+        <nav class="tabs" role="tablist" id="tabs">
+          <button class="on" data-tab="compare" role="tab">Strategy comparison</button>
+          <button data-tab="trades" role="tab">Trades</button>
+          <button data-tab="after" role="tab">After the stop</button>
+          <button data-tab="season" role="tab">Seasonality</button>
+          <button data-tab="yearend" role="tab">Year end</button>
+          <button data-tab="addons" role="tab">Add-on comparison</button>
+          <button data-tab="sweep" role="tab">Stop sweep</button>
+          <button data-tab="years" role="tab">By year</button>
+          <button data-tab="sched" role="tab">Schedule</button>
+        </nav>
+
+        <div class="tabpane" data-pane="compare">
+          <p class="prose">Four strategies on the <b>full MONEX history</b>, whatever window the controls show. Stops are tuned on the <b>training</b> period only, by the best training Sharpe on a trail × floor grid, and every <b>validation</b> number is out of sample. Returns are a % of the fixed notional, never reinvested, with deposit carry as set in the left panel. "Incl. deposits" adds the CRC deposit interest the client's capital earns anyway. Sharpe excludes that interest, because it is risk-free.</p>
+          <div class="filters"><label for="splitDate">Training ends</label><input type="date" id="splitDate" style="width:150px"><button type="button" id="split60">60 / 40 (repo split)</button><span id="cmpInfo"></span></div>
+          <div class="tablewrap"><table id="cmpTable"></table></div>
+          <div id="cmpEq" class="chart" style="height:400px"></div>
+          <div class="filters"><span>Stop surface for</span><select id="cmpGridStrat" aria-label="Strategy for the stop surface"><option value="y">3 · year-end + stops</option><option value="c">2 · calendar + stops</option></select><span>· Sharpe on each period · ○ = chosen on training</span></div>
+          <div class="two"><div id="cmpGridTrain" class="chart" style="height:380px"></div><div id="cmpGridVal" class="chart" style="height:380px"></div></div>
+          <p class="foot" id="cmpCheck"></p>
+        </div>
+
+        <div class="tabpane" data-pane="trades" hidden>
+          <div class="filters">
+            <span>Show</span>
+            <select id="fDir" aria-label="Direction filter"><option value="">all sides</option><option value="1">long</option><option value="-1">short</option></select>
+            <select id="fKind" aria-label="Leg filter"><option value="">all legs</option><option value="primary">calendar legs</option><option value="flip">flipped legs</option></select>
+            <select id="fReason" aria-label="Exit filter"><option value="">any exit</option><option value="trail">trailing stop</option><option value="floor">hard floor</option><option value="tp">take profit</option><option value="calendar">calendar</option></select>
+            <span id="tradeCount"></span>
+            <span>· click a row to zoom the tape</span>
+          </div>
+          <div class="statline" id="tradeStats"></div>
+          <div class="tablewrap"><table id="tradeTable"></table></div>
+        </div>
+
+        <div class="tabpane" data-pane="after" hidden>
+          <p class="prose">Every calendar leg your current stops would close early, with flipping switched off. <b>Rest of episode</b> is what the price did from the stop fill to the calendar exit, in bps for the <b>original</b> direction. Negative means the market kept going against the leg, so flipping would have earned roughly that much (before the extra cost of the flip). Positive means the stop got shaken out of a trade that came back.</p>
+          <div class="statline" id="afterStats"></div>
+          <div class="two">
+            <div id="afterHist" class="chart" style="height:320px"></div>
+            <div id="afterScatter" class="chart" style="height:320px"></div>
+          </div>
+          <div class="tablewrap" style="max-height:360px"><table id="afterTable"></table></div>
+        </div>
+
+        <div class="tabpane" data-pane="season" hidden>
+          <p class="prose">The top chart ignores the strategy and shows the raw market: the average next-session VWAP move by sessions to the mid-month deadline (positive = USD up, colón weaker). The shaded bars are the short window. The rest attributes your settings' P&amp;L by calendar month, year and weekday.</p>
+          <div id="tdChart" class="chart" style="height:320px"></div>
+          <div class="two">
+            <div id="heatChart" class="chart" style="height:330px"></div>
+            <div id="moyChart" class="chart" style="height:330px"></div>
+          </div>
+          <div class="two">
+            <div id="domChart" class="chart" style="height:290px"></div>
+            <div id="dowChart" class="chart" style="height:290px"></div>
+          </div>
+        </div>
+
+        <div class="tabpane" data-pane="yearend" hidden>
+          <div class="prose" style="display:flex;flex-direction:column;gap:8px">
+            <p class="prose"><b>What breaks at year end.</b> In every other month the colón weakens once the mid-month IVA supply clears, which is what the long leg is paid for. From mid-November it keeps strengthening into early December instead, then USD rallies hard from mid-December. So the November long leg loses and the December short leg barely earns. That pattern holds in the 2014–19 band/peg regime and in the 2020–26 float.</p>
+            <p class="prose"><b>Why.</b> The timing matches the <b>aguinaldo</b>, the 13th-month salary employers must pay within the first 20 days of December. Firms sell USD from mid-November to raise colones, and the supply stops once it is paid. The BCCR data shows the central bank on the other side: official net USD buying peaks in late November and early December (BCCR's own purchases in Dec 1–15 are its largest of the year). In late December it collapses, and BCCR turns net seller as USD rebounds. BCCR leans against a private USD glut. It does not cause the move.</p>
+            <p class="prose"><b>The variant.</b> In November, don't go long after the deadline. Stay short USD from the November window through the December deadline. Nothing is fitted: it is one structural change. <span id="yeHeadline"></span></p>
+          </div>
+          <div class="statline" id="yeStats"></div>
+          <div id="yePath" class="chart" style="height:340px"></div>
+          <div class="two">
+            <div id="yeFlows" class="chart" style="height:330px"></div>
+            <div id="yePlacebo" class="chart" style="height:330px"></div>
+          </div>
+          <div id="yeYears" class="chart" style="height:300px"></div>
+        </div>
+
+        <div class="tabpane" data-pane="addons" hidden>
+          <p class="prose">Each row reruns the window with your entry rule, stop levels, months and costs, and changes one thing. <b>Load</b> copies the row into the controls.</p>
+          <div class="tablewrap"><table id="addonTable"></table></div>
+        </div>
+
+        <div class="tabpane" data-pane="sweep" hidden>
+          <div class="filters">
+            <span>Colour by</span>
+            <select id="sweepMetric" aria-label="Sweep metric"><option value="sharpe">Sharpe</option><option value="pyr">P&amp;L per year</option><option value="dd">Max drawdown</option><option value="calmar">P&amp;L/yr ÷ max DD</option></select>
+            <span>· primary-leg trail × floor, everything else as set · click a cell to use it</span>
+          </div>
+          <div id="sweepChart" class="chart" style="height:470px"></div>
+          <p class="prose">This grid is fitted on the window you are looking at, so the best cell is in-sample. The repo picks stops on the first 60% of the full history and reports the last 40% untouched; prefer a broad region of good cells over the single best one.</p>
+        </div>
+
+        <div class="tabpane" data-pane="years" hidden>
+          <div class="tablewrap"><table id="yearTable"></table></div>
+        </div>
+
+        <div class="tabpane" data-pane="sched" hidden>
+          <p class="prose" id="schedIntro"></p>
+          <div class="tablewrap"><table id="schedTable"></table></div>
+          <p class="prose" style="font-size:12px">Each switch is one trade at that session's MONEX VWAP: it closes the old position and opens the new one (USD 2M per $1M of notional). Stops (trail 30 / floor 40 bps from the leg's entry VWAP) reset on every switch and at the November deadline; after a stop, stay flat until the next switch, which is then a USD 1M trade. Dates after the last session in the data assume Monday–Friday minus Costa Rica public holidays (1 Jan, Holy Thursday and Friday, 11 Apr, 1 May, 25 Jul, 2 Aug, 15 Aug, 31 Aug, 15 Sep, 1 Dec, 25 Dec): check them against MONEX's trading calendar.</p>
+        </div>
+      </section>
+
+      <p class="foot">Accounting matches <code>usdcrc_lab/engine.py</code>: position decided on session <i>t</i> earns VWAP<sub>t</sub>→VWAP<sub>t+1</sub>; slippage charged on every change in position at the session VWAP; Sharpe and per-year figures annualised on 231 sessions. Production settings over the last five years reproduce the Python backtest (<span id="checkLine">—</span>). Data: BCCR MONEX daily sessions <span id="dataSpan"></span>; stops are evaluated on the daily VWAP only, so intraday touches of a level are not exits here.</p>
+    </main>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<script>
+const DATA = /*__DATA__*/;
+const REF = /*__REF__*/;
+const YE = /*__YE__*/;
+const SC = /*__SC__*/;
+const META = /*__META__*/;
+const SESS = 231;
+const D = DATA, NN = D.d.length;
+const DAYS = D.d.map((d,t)=>t+1<NN?(Date.parse(D.d[t+1])-Date.parse(d))/864e5:0);
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DOWS = ["Mon","Tue","Wed","Thu","Fri"];
+
+const PROD = {pre:6,longOn:true,shortOn:true,months:[1,2,3,4,5,6,7,8,9,10,11,12],
+  trailOn:true,trail:30,arm:0,floorOn:true,floor:40,tpOn:false,tp:60,
+  novLeg:1,decShort:-1,action:"flat",flipOnTrail:true,flipOnFloor:true,flipOnTp:false,flipSize:1,
+  fTrailOn:false,fTrail:30,fFloorOn:false,fFloor:40,cost:0.325,notional:1000000,carryOn:true,iCRC:2.5,iUSD:3.5};
+const GLOBALS=["cost","notional","carryOn","iCRC","iUSD"];
+const G=c=>{const o={...c};GLOBALS.forEach(k=>o[k]=state[k]);return o;};
+
+// ---------------------------------------------------------------- engine
+function lowerBound(dateStr){let lo=0,hi=NN;while(lo<hi){const m=(lo+hi)>>1;if(D.d[m]<dateStr)lo=m+1;else hi=m;}return lo;}
+function upperIdx(dateStr){let lo=0,hi=NN;while(lo<hi){const m=(lo+hi)>>1;if(D.d[m]<=dateStr)lo=m+1;else hi=m;}return lo-1;}
+function calSign(t,pre){const td=D.td[t];return (td>=0&&td<=pre)?-1:1;}
+
+function simulate(c,i0,i1,opts){
+  const v=D.v, L=i1-i0+1, N=c.notional, keepLv=!opts||!opts.light;
+  const pos=new Float64Array(L), legOf=new Int32Array(L).fill(-1);
+  const trailLv=keepLv?new Array(L).fill(null):null, floorLv=keepLv?new Array(L).fill(null):null, tpLv=keepLv?new Array(L).fill(null):null;
+  const legs=[], eps=[], monthsOn=new Set(c.months);
+  const P={trail:c.trailOn?c.trail:null,arm:c.arm||0,floor:c.floorOn?c.floor:null,tp:c.tpOn?c.tp:null};
+  const F={trail:c.fTrailOn?c.fTrail:null,arm:c.arm||0,floor:c.fFloorOn?c.fFloor:null,tp:null};
+  const flipOn={trail:c.flipOnTrail,floor:c.flipOnFloor,tp:c.flipOnTp};
+  function open(dir,size,t,kind,ep){const g={id:legs.length,dir,size,entryIdx:t,entry:v[t],kind,ep,peak:0,trough:0,pnl:0,cost:0,gross:0};legs.push(g);pos[t-i0]=dir*size;legOf[t-i0]=g.id;return g;}
+  function close(g,last,reason){g.lastIdx=last;g.exitIdx=last+1;g.exitPx=g.exitIdx<NN?v[g.exitIdx]:null;
+    g.reason=reason;if(reason==="calendar"&&last===i1)g.reason=g.exitIdx<NN?"window":"open";
+    const px=g.exitPx??v[last];g.bps=g.dir*(px/g.entry-1)*1e4;}
+  let a=i0;
+  while(a<=i1){
+    const s=calSign(a,c.pre);let b=a;while(b+1<=i1&&calSign(b+1,c.pre)===s)b++;
+    const mo=+D.d[a].slice(5,7);let dir=s,ye=false;
+    if(s>0&&mo===11&&c.novLeg!==1){dir=c.novLeg;ye=true;}
+    if(s<0&&mo===12&&c.decShort!==-1){dir=c.decShort;ye=true;}
+    if(c._pm&&s>0&&mo===c._pm){dir=c._pd;ye=true;}
+    if((s>0&&!c.longOn)||(s<0&&!c.shortOn)||!monthsOn.has(mo))dir=0;
+    const ep={a,b,s,dir,id:eps.length};eps.push(ep);
+    if(dir){
+      let g=open(dir,1,a,"primary",ep.id);g.ye=ye;
+      for(let t=a+1;t<=b;t++){
+        if(!g)continue;
+        const p=g.kind==="primary"?P:F;
+        const r=g.dir*(v[t]/g.entry-1)*1e4;
+        if(r>g.peak)g.peak=r; if(r<g.trough)g.trough=r;
+        const armed=p.trail!=null&&g.peak>p.arm;
+        if(keepLv){const k=t-i0;
+          if(armed)trailLv[k]=g.entry*(1+g.dir*(g.peak-p.trail)/1e4);
+          if(p.floor!=null)floorLv[k]=g.entry*(1-g.dir*p.floor/1e4);
+          if(p.tp!=null)tpLv[k]=g.entry*(1+g.dir*p.tp/1e4);}
+        let reason=null;
+        if(armed&&g.peak-r>=p.trail)reason="trail";
+        if(p.floor!=null&&r<=-p.floor)reason="floor";
+        if(p.tp!=null&&r>=p.tp)reason="tp";
+        if(reason){
+          close(g,t-1,reason);
+          if(c.action==="flip"&&g.kind==="primary"&&flipOn[reason]){g.flippedAt=t;g=open(-g.dir,c.flipSize,t,"flip",ep.id);}
+          else g=null;
+        }else{pos[t-i0]=g.dir*g.size;legOf[t-i0]=g.id;}
+      }
+      if(g)close(g,b,"calendar");
+    }
+    a=b+1;
+  }
+  // daily P&L, costs, attribution (mirrors quincena.dollars: last row with no next VWAP is dropped)
+  const net=[],idx=[],dep=[],turnArr=new Float64Array(L);let turnSum=0;
+  const carryK=c.carryOn?N*(c.iUSD-c.iCRC)/100/365:0, depK=c.carryOn?N*c.iCRC/100/365:0;
+  for(let k=0;k<L;k++){
+    const t=i0+k, prev=k?pos[k-1]:0, turn=Math.abs(pos[k]-prev); turnSum+=turn; turnArr[k]=turn;
+    if(t+1>=NN)continue;
+    const r=v[t+1]/v[t]-1, kc=N*c.cost/v[t], carry=pos[k]*carryK*DAYS[t], pnl=pos[k]*N*r+carry, cost=turn*kc;
+    net.push(pnl-cost);idx.push(k);dep.push(depK*DAYS[t]);
+    if(legOf[k]>=0){legs[legOf[k]].gross+=pnl;}
+    if(turn>0){
+      const go=k?legOf[k-1]:-1, gn=legOf[k];
+      const po=Math.abs(prev), pn=Math.abs(pos[k]);
+      if(go>=0&&gn>=0&&Math.sign(prev)===Math.sign(pos[k])){
+        if(pn>po)legs[gn].cost+=cost;else legs[go].cost+=cost;
+      }else{
+        if(go>=0)legs[go].cost+=po*kc;
+        if(gn>=0)legs[gn].cost+=pn*kc;
+      }
+    }
+  }
+  for(const g of legs)g.pnl=g.gross-g.cost;
+  return {c,i0,i1,L,pos,legOf,legs,eps,net,idx,dep,turnArr,turnSum,trailLv,floorLv,tpLv};
+}
+
+function stats(S,kLo,kHi){
+  // kLo/kHi: optional session-offset range [kLo,kHi) inside the simulated window
+  const lo=kLo??-Infinity, hi=kHi??Infinity, N=S.c.notional, X=[], P=[];
+  for(let j=0;j<S.net.length;j++){const k=S.idx[j];if(k>=lo&&k<hi){X.push(S.net[j]);P.push(S.dep[j]);}}
+  const n=X.length;
+  if(n<2)return {total:0,pyr:0,sharpe:0,rt:0,win:0,dd:0,ddDep:0,trades:0,hit:0,pf:0,calmar:0,avgTrade:0,ret:0,retDep:0,n};
+  const yrs=n/SESS;let sum=0,cum=0,peak=0,dd=0,wins=0,ds=0,cd=0,pd=0,ddd=0;
+  for(let j=0;j<n;j++){const x=X[j];sum+=x;cum+=x;if(cum>peak)peak=cum;if(cum-peak<dd)dd=cum-peak;if(x>0)wins++;
+    ds+=P[j];cd+=x+P[j];if(cd>pd)pd=cd;if(cd-pd<ddd)ddd=cd-pd;}
+  const mean=sum/n;let ss=0;for(const x of X)ss+=(x-mean)**2;const sd=Math.sqrt(ss/(n-1));
+  let turn=0;for(let k=Math.max(0,lo);k<Math.min(S.L,hi);k++)turn+=S.turnArr[k];
+  const legs=S.legs.filter(g=>(g.reason!=="open"||g.lastIdx>g.entryIdx)&&g.entryIdx-S.i0>=lo&&g.entryIdx-S.i0<hi);
+  let gw=0,gl=0,hits=0;for(const g of legs){if(g.pnl>0){gw+=g.pnl;hits++;}else gl-=g.pnl;}
+  return {n,total:sum,pyr:sum/yrs,sharpe:sd>0?mean/sd*Math.sqrt(SESS):0,rt:turn/2/yrs,win:wins/n*100,dd,ddDep:ddd,
+    ret:sum/yrs/N*100,retDep:(sum+ds)/yrs/N*100,
+    trades:legs.length,hit:legs.length?hits/legs.length*100:0,pf:gl>0?gw/gl:Infinity,calmar:dd<0?(sum/yrs)/(-dd):Infinity,
+    avgTrade:legs.length?sum/legs.length:0};
+}
+
+// ---------------------------------------------------------------- formatting
+const fmtUSD=(x,d=0)=>{if(!isFinite(x))return "∞";const s=Math.abs(x)>=1e6?(x/1e6).toFixed(2)+"M":Math.abs(x)>=1e4?(x/1e3).toFixed(d?1:0)+"k":Math.round(x).toLocaleString("en-US");return (x<0?"−$":"$")+s.replace("-","");};
+const fmtSigned=x=>(x>0?"+":"")+fmtUSD(x);
+const fmtN=(x,d=2)=>isFinite(x)?x.toFixed(d):"∞";
+const sgnCls=x=>x>0?"pos":x<0?"neg":"";
+const dirName=d=>d>0?"Long":"Short";
+const reasonName={trail:"Trailing",floor:"Hard floor",tp:"Take profit",calendar:"Calendar",window:"Window end",open:"Open"};
+
+// ---------------------------------------------------------------- state & controls
+let state=loadState()||{...PROD,start:null,end:null};
+let win={i0:0,i1:NN-1};
+const $=id=>document.getElementById(id);
+function loadState(){try{const s=JSON.parse(localStorage.getItem("usdcrc-lab-v2"));return s&&typeof s==="object"?{...PROD,...s}:null;}catch(e){return null;}}
+function saveState(){try{localStorage.setItem("usdcrc-lab-v2",JSON.stringify(state));}catch(e){}}
+
+function buildMonthChips(){const box=$("months");box.innerHTML="";
+  MONTHS.forEach((m,i)=>{const l=document.createElement("label");l.className="chip";l.innerHTML=`<input type="checkbox" id="m${i+1}" aria-label="${m}"><span>${m}</span>`;box.appendChild(l);});}
+const SELS=["novLeg","decShort"];
+const NUMS=["pre","trail","arm","floor","tp","flipSize","fTrail","fFloor","cost","notional","iCRC","iUSD"];
+const BOOLS=["carryOn","longOn","shortOn","trailOn","floorOn","tpOn","flipOnTrail","flipOnFloor","flipOnTp","fTrailOn","fFloorOn"];
+function writeControls(){
+  NUMS.forEach(k=>$(k).value=state[k]);SELS.forEach(k=>$(k).value=String(state[k]));BOOLS.forEach(k=>$(k).checked=!!state[k]);
+  for(let m=1;m<=12;m++)$("m"+m).checked=state.months.includes(m);
+  $("actFlat").classList.toggle("on",state.action==="flat");$("actFlip").classList.toggle("on",state.action==="flip");
+  $("flipBlock").setAttribute("aria-disabled",state.action!=="flip");
+  $("trail").disabled=!state.trailOn;$("arm").disabled=!state.trailOn;$("floor").disabled=!state.floorOn;$("tp").disabled=!state.tpOn;
+  $("fTrail").disabled=!state.fTrailOn;$("fFloor").disabled=!state.fFloorOn;
+  $("start").value=D.d[win.i0];$("end").value=D.d[win.i1];
+  $("hdrPre").textContent=state.pre;
+}
+function readControls(){
+  NUMS.forEach(k=>{const x=parseFloat($(k).value);if(isFinite(x))state[k]=x;});
+  state.pre=Math.max(0,Math.round(state.pre));
+  SELS.forEach(k=>state[k]=+$(k).value);
+  BOOLS.forEach(k=>state[k]=$(k).checked);
+  state.months=[];for(let m=1;m<=12;m++)if($("m"+m).checked)state.months.push(m);
+}
+function setWindowYears(y){
+  win.i1=NN-1;
+  if(!y){win.i0=0;}else{const e=new Date(D.d[NN-1]+"T00:00:00Z");e.setUTCFullYear(e.getUTCFullYear()-y);win.i0=lowerBound(e.toISOString().slice(0,10));}
+  state.start=D.d[win.i0];state.end=D.d[win.i1];
+}
+function applyStateWindow(){
+  if(state.start&&state.end){win.i0=Math.min(lowerBound(state.start),NN-2);win.i1=Math.max(upperIdx(state.end),win.i0+1);}
+  else setWindowYears(0);
+}
+
+// ---------------------------------------------------------------- theme for charts
+function tok(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function theme(){return {ink:tok("--ink"),muted:tok("--muted"),line:tok("--line"),surface:tok("--surface"),sunk:tok("--sunk"),accent:tok("--accent"),
+  long:tok("--long"),short:tok("--short"),flip:tok("--flip"),trail:tok("--trail"),floor:tok("--floor"),tp:tok("--tp"),flat:tok("--flat"),
+  longBg:tok("--long-bg"),shortBg:tok("--short-bg"),flipBg:tok("--flip-bg"),good:tok("--good"),bad:tok("--bad")};}
+function baseLayout(T,extra){return Object.assign({paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",
+  font:{family:"IBM Plex Sans, system-ui, sans-serif",size:11.5,color:T.muted},margin:{l:56,r:14,t:26,b:34},
+  hoverlabel:{bgcolor:T.surface,bordercolor:T.line,font:{color:T.ink,family:"IBM Plex Mono, monospace",size:11.5}},
+  xaxis:{gridcolor:T.line,linecolor:T.line,zeroline:false,tickfont:{color:T.muted}},
+  yaxis:{gridcolor:T.line,linecolor:T.line,zeroline:false,tickfont:{color:T.muted}},
+  showlegend:false},extra||{});}
+const PCONF={displaylogo:false,responsive:true,modeBarButtonsToRemove:["lasso2d","select2d","autoScale2d","toggleSpikelines"]};
+function titleAnn(text,T){return {text,x:0,xref:"paper",y:1.02,yref:"paper",yanchor:"bottom",xanchor:"left",showarrow:false,font:{size:12.5,color:T.ink,family:"IBM Plex Sans Condensed, sans-serif"}};}
+
+// ---------------------------------------------------------------- render
+let SIM=null, BASE=null, CALONLY=null, selectedLeg=null, priceRange=null;
+const hasPlotly=()=>typeof Plotly!=="undefined";
+
+function run(){
+  readControls();saveState();writeControls();
+  const {i0,i1}=win;
+  SIM=simulate(state,i0,i1);
+  BASE=simulate(G(PROD),i0,i1,{light:true});
+  CALONLY=simulate(G({...PROD,trailOn:false,floorOn:false}),i0,i1,{light:true});
+  $("metaWin").textContent=`${D.d[i0]} → ${D.d[i1]} · ${i1-i0+1} sessions`;
+  renderScore();renderTrades();
+  if(hasPlotly()){renderPrice();renderEquity();renderActiveTab();}
+}
+
+function renderScore(){
+  const s=stats(SIM), b=stats(BASE);
+  const items=[
+    ["Return / yr",s.ret.toFixed(1)+"%",s.ret-b.ret,x=>(x>0?"+":"")+x.toFixed(1)+" pp",sgnCls(s.ret)],
+    ["incl. deposits",s.retDep.toFixed(1)+"%",s.retDep-b.retDep,x=>(x>0?"+":"")+x.toFixed(1)+" pp",sgnCls(s.retDep)],
+    ["Net P&L",fmtUSD(s.total),s.total-b.total,fmtSigned,sgnCls(s.total)],
+    ["P&L per year",fmtUSD(s.pyr),s.pyr-b.pyr,fmtSigned,sgnCls(s.pyr)],
+    ["Sharpe",fmtN(s.sharpe),s.sharpe-b.sharpe,x=>(x>0?"+":"")+x.toFixed(2),""],
+    ["Max drawdown",fmtUSD(s.dd),s.dd-b.dd,fmtSigned,"neg"],
+    ["P&L/yr ÷ DD",fmtN(s.calmar),s.calmar-b.calmar,x=>(x>0?"+":"")+fmtN(x),""],
+    ["Trades",String(s.trades),s.trades-b.trades,x=>(x>0?"+":"")+x,""],
+    ["Trade hit rate",s.hit.toFixed(0)+"%",s.hit-b.hit,x=>(x>0?"+":"")+x.toFixed(0)+" pp",""],
+    ["Profit factor",fmtN(s.pf),s.pf-b.pf,x=>(x>0?"+":"")+fmtN(x),""],
+    ["Round trips / yr",s.rt.toFixed(1),s.rt-b.rt,x=>(x>0?"+":"")+x.toFixed(1),""],
+  ];
+  const same=JSON.stringify(stripWin(state))===JSON.stringify(stripWin(G(PROD)));
+  $("score").innerHTML=items.map(([k,v,dlt,f,cls])=>{
+    const good=k==="Round trips / yr"||k==="Trades"?0:dlt;
+    const dc=Math.abs(dlt)<1e-9||same?"":good>0?"pos":"neg";
+    return `<div class="kpi"><span class="k">${k}</span><span class="v ${cls}">${v}</span><span class="d ${dc}">${same?"production":"vs prod "+f(dlt)}</span></div>`;}).join("");
+}
+function stripWin(s){const o={...s};delete o.start;delete o.end;return o;}
+
+function renderPrice(){
+  const T=theme(), S=SIM, {i0,i1}=win, x=D.d.slice(i0,i1+1);
+  const traces=[];
+  traces.push({x,y:D.h.slice(i0,i1+1),mode:"lines",line:{width:0},hoverinfo:"skip",showlegend:false});
+  traces.push({x,y:D.l.slice(i0,i1+1),mode:"lines",line:{width:0},fill:"tonexty",fillcolor:T.sunk,hoverinfo:"skip"});
+  const cd=x.map((_,k)=>{const t=i0+k;const p=S.pos[k];return [D.td[t],p>0?"Long":p<0?"Short":"Flat",D.h[t],D.l[t]];});
+  traces.push({x,y:D.v.slice(i0,i1+1),mode:"lines",line:{color:T.ink,width:1.4},name:"VWAP",customdata:cd,
+    hovertemplate:"%{x}<br>VWAP %{y:.2f}  (H %{customdata[2]:.2f} L %{customdata[3]:.2f})<br>%{customdata[1]} · %{customdata[0]} sess to deadline<extra></extra>"});
+  traces.push({x,y:S.trailLv,mode:"lines",line:{color:T.trail,width:1.5,dash:"dash",shape:"hv"},connectgaps:false,hovertemplate:"trailing stop %{y:.2f}<extra></extra>"});
+  traces.push({x,y:S.floorLv,mode:"lines",line:{color:T.floor,width:1.3,dash:"dot",shape:"hv"},connectgaps:false,hovertemplate:"hard floor %{y:.2f}<extra></extra>"});
+  if(S.tpLv.some(v=>v!=null))traces.push({x,y:S.tpLv,mode:"lines",line:{color:T.tp,width:1.3,dash:"dot",shape:"hv"},connectgaps:false,hovertemplate:"take profit %{y:.2f}<extra></extra>"});
+  // markers
+  const M={le:[],se:[],fe:[],xt:[],xf:[],xp:[],xc:[]};
+  for(const g of S.legs){
+    const txt=`#${g.id+1} ${g.kind==="flip"?"FLIP ":""}${dirName(g.dir)} ${g.size!==1?g.size+"× ":""}@ ${g.entry.toFixed(2)}`;
+    const ent={x:D.d[g.entryIdx],y:g.entry,t:txt+`<br>${D.d[g.entryIdx]}`};
+    (g.kind==="flip"?M.fe:g.dir>0?M.le:M.se).push(ent);
+    if(g.exitPx!=null&&g.reason!=="window"&&g.reason!=="open"){
+      const ex={x:D.d[g.exitIdx],y:g.exitPx,t:`#${g.id+1} exit · ${reasonName[g.reason]}<br>${D.d[g.exitIdx]} @ ${g.exitPx.toFixed(2)}<br>${g.bps>=0?"+":""}${g.bps.toFixed(0)} bps · ${fmtSigned(g.pnl)}`};
+      ({trail:M.xt,floor:M.xf,tp:M.xp,calendar:M.xc})[g.reason].push(ex);
+    }
+  }
+  const mk=(arr,sym,col,size,line)=>({x:arr.map(a=>a.x),y:arr.map(a=>a.y),text:arr.map(a=>a.t),mode:"markers",hovertemplate:"%{text}<extra></extra>",
+    marker:{symbol:sym,size,color:col,line:line||{width:0}}});
+  traces.push(mk(M.xc,"circle-open",T.flat,7,{width:1.4,color:T.flat}));
+  traces.push(mk(M.le,"triangle-up",T.long,10));
+  traces.push(mk(M.se,"triangle-down",T.short,10));
+  traces.push(mk(M.fe,"diamond",T.flip,10));
+  traces.push(mk(M.xt,"x",T.trail,10,{width:1}));
+  traces.push(mk(M.xf,"x",T.floor,10,{width:1}));
+  traces.push(mk(M.xp,"star",T.tp,11));
+  // shading by position segments
+  const shapes=[];let k=0;
+  while(k<S.L){const p=S.pos[k], g=S.legOf[k];let j=k;while(j+1<S.L&&S.pos[j+1]===p&&S.legOf[j+1]===g)j++;
+    if(p!==0){const kind=S.legs[g].kind;
+      shapes.push({type:"rect",xref:"x",yref:"paper",x0:D.d[i0+k],x1:D.d[Math.min(i0+j+1,NN-1)],y0:0,y1:1,layer:"below",line:{width:0},
+        fillcolor:kind==="flip"?T.flipBg:p>0?T.longBg:T.shortBg});}
+    k=j+1;}
+  if(selectedLeg!=null&&S.legs[selectedLeg]){const g=S.legs[selectedLeg];
+    shapes.push({type:"rect",xref:"x",yref:"paper",x0:D.d[g.entryIdx],x1:D.d[Math.min(g.exitIdx,NN-1)],y0:0,y1:1,layer:"below",line:{width:1.2,color:T.accent,dash:"dot"},fillcolor:"rgba(0,0,0,0)"});}
+  const xr=priceRange||defaultRange();
+  const yr=yRangeFor(xr);
+  const layout=baseLayout(T,{shapes,margin:{l:52,r:14,t:8,b:30},hovermode:"closest",
+    xaxis:{type:"date",range:xr,gridcolor:T.line,linecolor:T.line,tickfont:{color:T.muted},
+      rangeselector:{x:0,y:1.0,yanchor:"top",bgcolor:T.sunk,activecolor:T.accent,bordercolor:T.line,borderwidth:1,font:{color:T.ink,size:11},
+        buttons:[{count:3,label:"3m",step:"month",stepmode:"backward"},{count:6,label:"6m",step:"month",stepmode:"backward"},{count:1,label:"1y",step:"year",stepmode:"backward"},{step:"all",label:"all"}]},
+      rangeslider:{visible:true,thickness:.07,bgcolor:T.sunk,bordercolor:T.line}},
+    yaxis:{gridcolor:T.line,linecolor:T.line,tickfont:{color:T.muted},title:{text:"CRC per USD",font:{size:11}},range:yr,fixedrange:false}});
+  const el=$("priceChart");
+  const ld=el.querySelector(".loading");if(ld)ld.remove();
+  Plotly.react(el,traces,layout,PCONF);
+  if(!el._hooked){el._hooked=true;el.on("plotly_relayout",ev=>{
+    let r=null;if(ev["xaxis.range[0]"])r=[ev["xaxis.range[0]"],ev["xaxis.range[1]"]];else if(ev["xaxis.range"])r=ev["xaxis.range"];
+    if(ev["xaxis.autorange"]){priceRange=null;}
+    if(r){priceRange=[String(r[0]).slice(0,10),String(r[1]).slice(0,10)];const yr2=yRangeFor(priceRange);
+      if(!ev["yaxis.range[0]"])Plotly.relayout(el,{"yaxis.range":yr2});}
+  });}
+}
+function defaultRange(){const e=D.d[win.i1];const s=new Date(e+"T00:00:00Z");s.setUTCMonth(s.getUTCMonth()-12);let st=s.toISOString().slice(0,10);if(st<D.d[win.i0])st=D.d[win.i0];return [st,e];}
+function yRangeFor(r){const a=Math.max(lowerBound(r[0]),win.i0),b=Math.min(upperIdx(r[1]),win.i1);let lo=Infinity,hi=-Infinity;
+  for(let t=a;t<=b;t++){if(D.l[t]!=null&&D.l[t]<lo)lo=D.l[t];if(D.h[t]!=null&&D.h[t]>hi)hi=D.h[t];
+    const k=t-win.i0;for(const arr of [SIM.trailLv,SIM.floorLv]){const y=arr[k];if(y!=null){if(y<lo)lo=y;if(y>hi)hi=y;}}}
+  if(!isFinite(lo))return undefined;const pad=(hi-lo)*.06+0.2;return [lo-pad,hi+pad];}
+
+function cumSeries(S){const x=[],y=[],dd=[];let c=0,pk=0;for(let j=0;j<S.net.length;j++){c+=S.net[j];if(c>pk)pk=c;x.push(D.d[S.i0+S.idx[j]+1]);y.push(c);dd.push(c-pk);}return {x,y,dd};}
+function renderEquity(){
+  const T=theme(), a=cumSeries(SIM), b=cumSeries(BASE), c=cumSeries(CALONLY);
+  const tr=[
+    {x:c.x,y:c.y,mode:"lines",line:{color:T.flat,width:1.2,dash:"dot"},name:"Calendar only",hovertemplate:"calendar only %{y:$,.0f}<extra></extra>"},
+    {x:b.x,y:b.y,mode:"lines",line:{color:T.muted,width:1.6},name:"Production",hovertemplate:"production %{y:$,.0f}<extra></extra>"},
+    {x:a.x,y:a.y,mode:"lines",line:{color:T.accent,width:2.2},name:"Your settings",hovertemplate:"your settings %{y:$,.0f}<extra></extra>"},
+    {x:b.x,y:b.dd,mode:"lines",line:{color:T.muted,width:1},xaxis:"x",yaxis:"y2",hovertemplate:"prod DD %{y:$,.0f}<extra></extra>"},
+    {x:a.x,y:a.dd,mode:"lines",line:{color:T.bad,width:1.2},fill:"tozeroy",fillcolor:T.shortBg,xaxis:"x",yaxis:"y2",hovertemplate:"your DD %{y:$,.0f}<extra></extra>"},
+  ];
+  const L=baseLayout(T,{hovermode:"x unified",showlegend:true,legend:{orientation:"h",x:0,y:1.08,font:{color:T.ink}},margin:{l:62,r:14,t:30,b:30},
+    yaxis:{domain:[.34,1],gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted}},
+    yaxis2:{domain:[0,.26],gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted},title:{text:"drawdown",font:{size:10.5}}},
+    xaxis:{gridcolor:T.line,linecolor:T.line,tickfont:{color:T.muted},anchor:"y2"}});
+  tr.forEach((t,i)=>{if(i>2)t.showlegend=false;});
+  Plotly.react($("eqChart"),tr,L,PCONF);
+}
+
+// ---------------------------------------------------------------- trades tab
+let tradeSort={k:"id",dir:1};
+function renderTrades(){
+  const S=SIM, fd=$("fDir").value, fk=$("fKind").value, fr=$("fReason").value;
+  let rows=S.legs.filter(g=>(!fd||g.dir==+fd)&&(!fk||g.kind===fk)&&(!fr||g.reason===fr||(fr==="calendar"&&(g.reason==="window"||g.reason==="open"))));
+  const st=stats(S);
+  const byR={};for(const g of S.legs){const r=g.reason;(byR[r]=byR[r]||{n:0,p:0});byR[r].n++;byR[r].p+=g.pnl;}
+  const sideStat=d=>{const L=S.legs.filter(g=>g.dir===d&&g.kind==="primary");const p=L.reduce((s,g)=>s+g.pnl,0);return `${L.length} legs · ${fmtSigned(p)}`;};
+  const flips=S.legs.filter(g=>g.kind==="flip");
+  $("tradeStats").innerHTML=[
+    ["Avg trade",fmtSigned(st.avgTrade),`${st.trades} legs`],
+    ["Long calendar legs",sideStat(1),""],["Short calendar legs",sideStat(-1),""],
+    ["Flipped legs",flips.length?`${flips.length} · ${fmtSigned(flips.reduce((s,g)=>s+g.pnl,0))}`:"none",flips.length?`hit ${(flips.filter(g=>g.pnl>0).length/flips.length*100).toFixed(0)}%`:""],
+    ...Object.entries(byR).filter(([r])=>["trail","floor","tp"].includes(r)).map(([r,o])=>[`Exits: ${reasonName[r]}`,`${o.n} · ${fmtSigned(o.p)}`,"P&L of the legs that exited this way"]),
+  ].map(([k,v,s])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  const key={id:g=>g.id,dir:g=>g.dir,kind:g=>g.kind,entry:g=>g.entryIdx,days:g=>g.lastIdx-g.entryIdx+1,mfe:g=>g.peak,mae:g=>g.trough,bps:g=>g.bps,pnl:g=>g.pnl,reason:g=>g.reason}[tradeSort.k];
+  rows=rows.slice().sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*tradeSort.dir;});
+  $("tradeCount").textContent=`${rows.length} of ${S.legs.length} legs`;
+  const th=(k,l,cls="")=>`<th class="sort ${cls}" data-k="${k}">${l}${tradeSort.k===k?(tradeSort.dir>0?" ▲":" ▼"):""}</th>`;
+  $("tradeTable").innerHTML=`<thead><tr>${th("id","#")}${th("dir","Side","l")}${th("kind","Leg","l")}${th("entry","Entry","l")}<th>Entry VWAP</th><th class="l">Exit</th><th>Exit VWAP</th>${th("reason","Exit by","l")}${th("days","Sessions")}${th("mfe","Best, bps")}${th("mae","Worst, bps")}${th("bps","Move, bps")}${th("pnl","Net P&L")}</tr></thead><tbody>`+
+    rows.map(g=>`<tr class="click ${selectedLeg===g.id?"cur":""}" data-leg="${g.id}"><td>${g.id+1}</td><td class="l"><span class="tag t-${g.dir>0?"long":"short"}">${dirName(g.dir)}${g.size!==1?" "+g.size+"×":""}</span></td><td class="l">${g.kind==="flip"?'<span class="tag t-flip">flip</span>':g.ye?'<span class="tag t-flip">year-end</span>':"calendar"}</td><td class="l">${D.d[g.entryIdx]}</td><td>${g.entry.toFixed(2)}</td><td class="l">${g.exitIdx<NN?D.d[g.exitIdx]:"—"}</td><td>${g.exitPx!=null?g.exitPx.toFixed(2):"—"}</td><td class="l"><span class="tag t-${g.reason}">${reasonName[g.reason]}</span></td><td>${g.lastIdx-g.entryIdx+1}</td><td>${g.peak.toFixed(0)}</td><td>${g.trough.toFixed(0)}</td><td class="${sgnCls(g.bps)}">${g.bps>=0?"+":""}${g.bps.toFixed(0)}</td><td class="${sgnCls(g.pnl)}">${fmtSigned(g.pnl)}</td></tr>`).join("")+"</tbody>";
+}
+$("tradeTable").addEventListener("click",e=>{
+  const h=e.target.closest("th.sort");if(h){const k=h.dataset.k;tradeSort=tradeSort.k===k?{k,dir:-tradeSort.dir}:{k,dir:k==="pnl"||k==="bps"?-1:1};renderTrades();return;}
+  const r=e.target.closest("tr[data-leg]");if(!r)return;zoomToLeg(+r.dataset.leg);});
+function zoomToLeg(id){const g=SIM.legs[id];selectedLeg=id;
+  const a=Math.max(win.i0,g.entryIdx-12),b=Math.min(NN-1,(g.exitIdx||g.lastIdx)+12);priceRange=[D.d[a],D.d[b]];
+  renderTrades();if(hasPlotly())renderPrice();$("priceChart").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});}
+["fDir","fKind","fReason"].forEach(id=>$(id).addEventListener("change",renderTrades));
+
+// ---------------------------------------------------------------- after-the-stop tab
+function renderAfter(){
+  const T=theme();
+  const S=simulate({...state,action:"flat"},win.i0,win.i1,{light:true});
+  const ep=S.eps, rows=[];
+  for(const g of S.legs){if(!["trail","floor","tp"].includes(g.reason))continue;
+    const e=ep[g.ep], endIdx=e.b+1;if(endIdx>=NN||g.exitIdx>=NN)continue;
+    const rest=g.dir*(D.v[endIdx]/g.exitPx-1)*1e4;
+    let worst=0,best=0;for(let t=g.exitIdx;t<=endIdx;t++){const r=g.dir*(D.v[t]/g.exitPx-1)*1e4;if(r<worst)worst=r;if(r>best)best=r;}
+    rows.push({g,rest,worst,best,left:endIdx-g.exitIdx,endIdx});}
+  const costBps=2*state.cost/D.v[win.i1]*1e4;
+  const grp=r=>{const R=rows.filter(x=>!r||x.g.reason===r);const n=R.length;if(!n)return null;
+    const m=R.reduce((s,x)=>s+x.rest,0)/n, rev=R.filter(x=>x.rest<0).length/n*100;
+    const srt=R.map(x=>x.rest).sort((a,b)=>a-b), med=srt[Math.floor(n/2)];return {n,m,rev,med,flip:-m-costBps};};
+  const cards=[["All stops",grp("")],["Trailing stops",grp("trail")],["Hard floors",grp("floor")],["Take profits",grp("tp")]].filter(c=>c[1]);
+  $("afterStats").innerHTML=cards.length?cards.map(([k,o])=>`<div class="stat"><div class="k">${k} · ${o.n}</div><div class="v ${sgnCls(-o.m)}">${o.m>=0?"+":""}${o.m.toFixed(1)} bps</div><div class="s">avg rest-of-episode, original side · median ${o.med>=0?"+":""}${o.med.toFixed(0)} · kept going against ${o.rev.toFixed(0)}% · flip ≈ ${o.flip>=0?"+":""}${o.flip.toFixed(1)} bps/trade after ~${costBps.toFixed(1)} bps extra cost</div></div>`).join("")
+    :`<div class="stat"><div class="k">No early exits</div><div class="v">—</div><div class="s">Turn on a trailing stop, floor or take profit.</div></div>`;
+  const col={trail:T.trail,floor:T.floor,tp:T.tp};
+  const hist=["trail","floor","tp"].map(r=>({x:rows.filter(x=>x.g.reason===r).map(x=>x.rest),type:"histogram",name:reasonName[r],marker:{color:col[r],line:{width:0}},opacity:.8,xbins:{size:10}}));
+  Plotly.react($("afterHist"),hist,baseLayout(T,{barmode:"overlay",showlegend:true,legend:{orientation:"h",x:0,y:-0.2,font:{color:T.ink}},
+    annotations:[titleAnn("Rest-of-episode move after the stop, bps (original side)",T)],
+    shapes:[{type:"line",x0:0,x1:0,yref:"paper",y0:0,y1:1,line:{color:T.ink,width:1}}],margin:{l:44,r:10,t:30,b:60},
+    xaxis:{gridcolor:T.line,tickfont:{color:T.muted},title:{text:"← market kept going against · came back →",font:{size:10.5}}},yaxis:{gridcolor:T.line,tickfont:{color:T.muted},title:{text:"stops",font:{size:10.5}}}}),PCONF);
+  const sc=["trail","floor","tp"].map(r=>{const R=rows.filter(x=>x.g.reason===r);return {x:R.map(x=>x.left),y:R.map(x=>x.rest),mode:"markers",name:reasonName[r],
+    text:R.map(x=>`#${x.g.id+1} ${dirName(x.g.dir)} stopped ${D.d[x.g.exitIdx]}<br>${x.left} sessions left · rest ${x.rest.toFixed(0)} bps`),hovertemplate:"%{text}<extra></extra>",
+    marker:{color:col[r],size:7,opacity:.8,symbol:R.map(x=>x.g.dir>0?"triangle-up":"triangle-down")}};});
+  Plotly.react($("afterScatter"),sc,baseLayout(T,{annotations:[titleAnn("…against sessions left in the episode (▲ long, ▼ short)",T)],margin:{l:44,r:10,t:30,b:40},
+    shapes:[{type:"line",xref:"paper",x0:0,x1:1,y0:0,y1:0,line:{color:T.ink,width:1}}],
+    xaxis:{gridcolor:T.line,tickfont:{color:T.muted},title:{text:"sessions left when stopped",font:{size:10.5}}},yaxis:{gridcolor:T.line,tickfont:{color:T.muted},title:{text:"rest of episode, bps",font:{size:10.5}}}}),PCONF);
+  $("afterTable").innerHTML=`<thead><tr><th>#</th><th class="l">Side</th><th class="l">Stopped</th><th class="l">By</th><th>Stop VWAP</th><th>Leg result, bps</th><th>Sessions left</th><th class="l">Calendar exit</th><th>Rest, bps</th><th>Worst after, bps</th><th>Best after, bps</th></tr></thead><tbody>`+
+    rows.map(x=>`<tr class="click" data-day="${x.g.exitIdx}"><td>${x.g.id+1}</td><td class="l"><span class="tag t-${x.g.dir>0?"long":"short"}">${dirName(x.g.dir)}</span></td><td class="l">${D.d[x.g.exitIdx]}</td><td class="l"><span class="tag t-${x.g.reason}">${reasonName[x.g.reason]}</span></td><td>${x.g.exitPx.toFixed(2)}</td><td class="${sgnCls(x.g.bps)}">${x.g.bps.toFixed(0)}</td><td>${x.left}</td><td class="l">${D.d[x.endIdx]}</td><td class="${sgnCls(-x.rest)}">${x.rest>=0?"+":""}${x.rest.toFixed(0)}</td><td>${x.worst.toFixed(0)}</td><td>${x.best.toFixed(0)}</td></tr>`).join("")+"</tbody>";
+}
+$("afterTable").addEventListener("click",e=>{const r=e.target.closest("tr[data-day]");if(!r)return;const t=+r.dataset.day;
+  const id=SIM.legs.findIndex(g=>g.entryIdx<=t&&g.exitIdx>=t);if(id>=0)zoomToLeg(id);else{priceRange=[D.d[Math.max(win.i0,t-20)],D.d[Math.min(NN-1,t+20)]];renderPrice();}});
+
+// ---------------------------------------------------------------- seasonality tab
+function renderSeason(){
+  const T=theme(), S=SIM, {i0,i1}=win;
+  // raw market by td
+  const acc={};for(let t=i0;t<=i1&&t+1<NN;t++){const td=D.td[t];const r=(D.v[t+1]/D.v[t]-1)*1e4;(acc[td]=acc[td]||{s:0,n:0,ss:0});acc[td].s+=r;acc[td].n++;acc[td].ss+=r*r;}
+  const tds=Object.keys(acc).map(Number).filter(k=>acc[k].n>=8).sort((a,b)=>b-a);
+  const means=tds.map(k=>acc[k].s/acc[k].n), se=tds.map(k=>{const o=acc[k],m=o.s/o.n;return Math.sqrt(Math.max(0,o.ss/o.n-m*m)/o.n);});
+  Plotly.react($("tdChart"),[{x:tds.map(String),y:means,type:"bar",error_y:{type:"data",array:se,color:T.muted,thickness:1,width:2},
+    marker:{color:tds.map(k=>k>=0&&k<=state.pre?T.short:T.long),opacity:.85},customdata:tds.map(k=>acc[k].n),
+    hovertemplate:"%{x} sessions to deadline<br>avg next-session move %{y:+.2f} bps ± SE<br>n = %{customdata}<extra></extra>"}],
+    baseLayout(T,{annotations:[titleAnn("Average next-session VWAP move by sessions to the IVA deadline (bps, ± 1 SE) · red = short window",T)],
+      margin:{l:46,r:10,t:30,b:40},xaxis:{type:"category",gridcolor:T.line,tickfont:{color:T.muted},title:{text:"sessions to deadline  (negative = after it)",font:{size:10.5}}},
+      yaxis:{gridcolor:T.line,tickfont:{color:T.muted},zeroline:true,zerolinecolor:T.muted}}),PCONF);
+  // attribution by day
+  const yrs=[...new Set(D.d.slice(i0,i1+1).map(d=>+d.slice(0,4)))];
+  const H=yrs.map(()=>Array(12).fill(null)), moyL=Array(12).fill(0), moyS=Array(12).fill(0), dow=Array(5).fill(0), dowN=Array(5).fill(0);
+  const domL=Array(31).fill(0), domS=Array(31).fill(0);
+  for(let j=0;j<S.net.length;j++){const k=S.idx[j],t=i0+k,d=D.d[t],y=+d.slice(0,4),m=+d.slice(5,7)-1,dm=+d.slice(8,10)-1,x=S.net[j];
+    const yi=yrs.indexOf(y);H[yi][m]=(H[yi][m]||0)+x;
+    if(S.pos[k]>0){moyL[m]+=x;domL[dm]+=x;}else if(S.pos[k]<0){moyS[m]+=x;domS[dm]+=x;}
+    const wd=new Date(d+"T00:00:00Z").getUTCDay()-1;if(wd>=0&&wd<5){dow[wd]+=x;dowN[wd]++;}}
+  const zmax=Math.max(1,...H.flat().filter(v=>v!=null).map(Math.abs));
+  Plotly.react($("heatChart"),[{z:H,x:MONTHS,y:yrs.map(String),type:"heatmap",zmin:-zmax,zmax,colorscale:[[0,T.bad],[.5,T.surface],[1,T.good]],xgap:2,ygap:2,
+    text:H.map(r=>r.map(v=>v==null?"":(v/1e3).toFixed(0))),texttemplate:"%{text}",textfont:{size:10,color:T.ink},hovertemplate:"%{x} %{y}: %{z:$,.0f}<extra></extra>",showscale:false}],
+    baseLayout(T,{annotations:[titleAnn("Net P&L by month, US$ k (your settings)",T)],margin:{l:44,r:10,t:30,b:30},xaxis:{tickfont:{color:T.muted}},yaxis:{tickfont:{color:T.muted},autorange:"reversed"}}),PCONF);
+  const bar=(y,name,c)=>({x:MONTHS,y,type:"bar",name,marker:{color:c},hovertemplate:name+" %{x}: %{y:$,.0f}<extra></extra>"});
+  Plotly.react($("moyChart"),[bar(moyL,"Long",T.long),bar(moyS,"Short",T.short)],baseLayout(T,{barmode:"relative",showlegend:true,legend:{orientation:"h",x:0,y:-0.12,font:{color:T.ink}},
+    annotations:[titleAnn("Net P&L by calendar month, all years, split by side held",T)],margin:{l:56,r:10,t:30,b:50},yaxis:{gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted}}}),PCONF);
+  const dl=Array.from({length:31},(_,i)=>String(i+1));
+  Plotly.react($("domChart"),[{x:dl,y:domL,type:"bar",name:"Long",marker:{color:T.long},hovertemplate:"day %{x} long: %{y:$,.0f}<extra></extra>"},{x:dl,y:domS,type:"bar",name:"Short",marker:{color:T.short},hovertemplate:"day %{x} short: %{y:$,.0f}<extra></extra>"}],
+    baseLayout(T,{barmode:"relative",annotations:[titleAnn("Net P&L by day of month",T)],margin:{l:56,r:10,t:30,b:34},xaxis:{type:"category",tickfont:{color:T.muted},dtick:2},yaxis:{gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted}}}),PCONF);
+  Plotly.react($("dowChart"),[{x:DOWS,y:dow,type:"bar",marker:{color:dow.map(v=>v>=0?T.good:T.bad)},customdata:dow.map((v,i)=>dowN[i]?v/dowN[i]:0),hovertemplate:"%{x}: %{y:$,.0f} total<br>%{customdata:$,.0f} per session<extra></extra>"}],
+    baseLayout(T,{annotations:[titleAnn("Net P&L by weekday",T)],margin:{l:56,r:10,t:30,b:34},yaxis:{gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted}}}),PCONF);
+}
+
+// ---------------------------------------------------------------- year-end tab
+function renderYearEnd(){
+  const T=theme(), {i0,i1}=win, r=t=>t+1<NN?(D.v[t+1]/D.v[t]-1)*1e4:null;
+  // deadline paths: November vs every other month
+  const K0=-10,K1=42,K1o=24, nov=[], oth=[], decOff=[], agOff=[];
+  for(let t=i0;t<=i1;t++){if(D.td[t]!==0)continue;const m=+D.d[t].slice(5,7);
+    const span=m===11?K1:K1o; if(t+K0<0||t+span+1>=NN)continue;
+    const path=[];let c=0;for(let k=K0;k<=span;k++){path.push(c);const x=r(t+k);c+=x??0;}
+    const z=path[-K0];const p=path.map(v=>v-z);
+    if(m===11){nov.push({y:D.d[t].slice(0,4),p});
+      let j=t+1;while(j<NN&&!(D.td[j]===0&&+D.d[j].slice(5,7)===12))j++;if(j<NN)decOff.push(j-t);
+      j=t+1;while(j<NN&&!(+D.d[j].slice(5,7)===12&&+D.d[j].slice(8,10)>=20))j++;if(j<NN)agOff.push(j-t);}
+    else oth.push(p);}
+  const ks=[];for(let k=K0;k<=K1;k++)ks.push(k);
+  const mean=(arr,len)=>Array.from({length:len},(_,i)=>{const v=arr.filter(a=>a.length>i).map(a=>a[i]);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;});
+  const tr=nov.map(o=>({x:ks,y:o.p,mode:"lines",line:{color:T.short,width:.8},opacity:.28,name:o.y,hovertemplate:o.y+" · %{x} sess: %{y:.0f} bps<extra></extra>"}));
+  tr.push({x:ks.slice(0,K1o-K0+1),y:mean(oth,K1o-K0+1),mode:"lines",line:{color:T.muted,width:2,dash:"dash"},name:"other months",hovertemplate:"other months · %{x}: %{y:.0f} bps<extra></extra>"});
+  tr.push({x:ks,y:mean(nov.map(o=>o.p),K1-K0+1),mode:"lines",line:{color:T.short,width:3},name:"November (avg)",hovertemplate:"November avg · %{x}: %{y:.0f} bps<extra></extra>"});
+  const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0, dO=Math.round(avg(decOff)), aO=Math.round(avg(agOff));
+  const vl=(x,txt,col)=>({type:"line",x0:x,x1:x,yref:"paper",y0:0,y1:1,line:{color:col,width:1,dash:"dot"}});
+  Plotly.react($("yePath"),tr,baseLayout(T,{showlegend:false,margin:{l:50,r:10,t:30,b:40},
+    shapes:[vl(0,"",T.ink),vl(dO,"",T.ink),vl(aO,"",T.flip),{type:"rect",x0:-state.pre,x1:0,yref:"paper",y0:0,y1:1,fillcolor:T.shortBg,line:{width:0},layer:"below"},
+      {type:"rect",x0:dO-state.pre,x1:dO,yref:"paper",y0:0,y1:1,fillcolor:T.shortBg,line:{width:0},layer:"below"},{type:"line",xref:"paper",x0:0,x1:1,y0:0,y1:0,line:{color:T.line,width:1}}],
+    annotations:[titleAnn(`Cumulative VWAP move from each mid-month deadline (bps, 0 = deadline). Thin red = each November in the window, bold = November average, dashed = other months`,T),
+      {x:0,y:1,yref:"paper",text:"Nov deadline",showarrow:false,xanchor:"left",yanchor:"top",font:{size:10.5,color:T.ink}},
+      {x:dO,y:1,yref:"paper",text:"Dec deadline",showarrow:false,xanchor:"left",yanchor:"top",font:{size:10.5,color:T.ink}},
+      {x:aO,y:.9,yref:"paper",text:"Dec 20 · aguinaldo paid",showarrow:false,xanchor:"left",yanchor:"top",font:{size:10.5,color:T.flip}}],
+    xaxis:{gridcolor:T.line,tickfont:{color:T.muted},title:{text:"sessions from the deadline",font:{size:10.5}}},yaxis:{gridcolor:T.line,tickfont:{color:T.muted},title:{text:"bps (USD up = +)",font:{size:10.5}}}}),PCONF);
+  // official flows (full history, from the BCCR intervention table)
+  const F=YE.flows, lab=F.map(f=>MONTHS[f.month-1]+(f.half===1?" 1–15":" 16–31"));
+  const hi=F.map(f=>(f.month===11&&f.half===2)||f.month===12);
+  Plotly.react($("yeFlows"),[
+    {x:lab,y:F.map(f=>f.bccr_own_net_usd),type:"bar",name:"BCCR own",marker:{color:hi.map(h=>h?T.accent:T.muted)},hovertemplate:"%{x} BCCR own net %{y:.1f} $M/session<extra></extra>"},
+    {x:lab,y:F.map(f=>f.spnb_net_usd),type:"bar",name:"Public sector via BCCR",marker:{color:hi.map(h=>h?T.flip:T.line)},hovertemplate:"%{x} public sector net %{y:.1f} $M/session<extra></extra>"},
+    {x:lab,y:F.map(f=>f.move_bps),yaxis:"y2",mode:"lines+markers",name:"avg next-session move",line:{color:T.ink,width:1.4},marker:{size:4},hovertemplate:"%{x} avg move %{y:+.1f} bps<extra></extra>"}],
+    baseLayout(T,{barmode:"relative",showlegend:true,legend:{orientation:"h",x:0,y:-0.28,font:{color:T.ink,size:10.5}},margin:{l:46,r:40,t:30,b:86},
+      annotations:[titleAnn(`Official net USD buying, $M per session, by half-month · ${YE.span}`,T)],
+      xaxis:{type:"category",tickfont:{color:T.muted,size:9.5},tickangle:-60},yaxis:{gridcolor:T.line,tickfont:{color:T.muted}},
+      yaxis2:{overlaying:"y",side:"right",showgrid:false,tickfont:{color:T.muted},zeroline:true,zerolinecolor:T.line,title:{text:"bps",font:{size:10}}}}),PCONF);
+  // placebo: same override in each month, current window and settings
+  const cfg0={...state,novLeg:1,decShort:-1}, b0=stats(simulate(cfg0,i0,i1,{light:true}));
+  const dS=[],dP=[];for(let m=1;m<=12;m++){const s=stats(simulate({...cfg0,_pm:m,_pd:-1},i0,i1,{light:true}));dS.push(s.sharpe-b0.sharpe);dP.push(s.pyr-b0.pyr);}
+  Plotly.react($("yePlacebo"),[{x:MONTHS,y:dS,type:"bar",marker:{color:MONTHS.map((_,i)=>i===10?T.accent:dS[i]>=0?T.long:T.muted)},customdata:dP,
+    hovertemplate:"stay short after the %{x} deadline<br>ΔSharpe %{y:+.2f} · Δ %{customdata:$,.0f}/yr<extra></extra>"}],
+    baseLayout(T,{annotations:[titleAnn("Placebo: same change applied to each month · ΔSharpe vs your entry/stop settings",T)],margin:{l:46,r:10,t:30,b:40},
+      xaxis:{tickfont:{color:T.muted}},yaxis:{gridcolor:T.line,tickfont:{color:T.muted},zeroline:true,zerolinecolor:T.ink}}),PCONF);
+  // per-year Nov–Dec P&L
+  const P=simulate({...cfg0},i0,i1,{light:true}), Yv=simulate({...cfg0,novLeg:-1},i0,i1,{light:true});
+  const agg=S=>{const o={};for(let j=0;j<S.net.length;j++){const d=D.d[S.i0+S.idx[j]],m=+d.slice(5,7);if(m<11)continue;const y=d.slice(0,4);o[y]=(o[y]||0)+S.net[j];}return o;};
+  const ap=agg(P), ay=agg(Yv), ys=Object.keys(ap).sort();
+  Plotly.react($("yeYears"),[{x:ys,y:ys.map(y=>ap[y]),type:"bar",name:"November as set (long after deadline)",marker:{color:T.muted},hovertemplate:"%{x} %{y:$,.0f}<extra></extra>"},
+    {x:ys,y:ys.map(y=>ay[y]||0),type:"bar",name:"Stay short after the Nov deadline",marker:{color:T.accent},hovertemplate:"%{x} %{y:$,.0f}<extra></extra>"}],
+    baseLayout(T,{barmode:"group",showlegend:true,legend:{orientation:"h",x:0,y:-0.16,font:{color:T.ink}},margin:{l:56,r:10,t:30,b:50},
+      annotations:[titleAnn("Nov–Dec net P&L by year, your other settings unchanged",T)],xaxis:{type:"category",tickfont:{color:T.muted}},yaxis:{gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted}}}),PCONF);
+  const sP=stats(P), sY=stats(Yv), imp=ys.filter(y=>(ay[y]||0)>ap[y]).length;
+  $("yeStats").innerHTML=[["P&L per year",`${fmtUSD(sP.pyr)} → ${fmtUSD(sY.pyr)}`,"November long → stay short, this window"],
+    ["Sharpe",`${sP.sharpe.toFixed(2)} → ${sY.sharpe.toFixed(2)}`,""],["Max drawdown",`${fmtUSD(sP.dd)} → ${fmtUSD(sY.dd)}`,""],
+    ["Nov–Dec better",`${imp} of ${ys.length} years`,`full history, complete years: ${YE.test.improved}/${YE.test.n}, t = ${YE.test.t_stat}`],
+    ["Out-of-sample (repo split)",`Sharpe ${YE.oos.p.sharpe} → ${YE.oos.y.sharpe}`,`${fmtUSD(YE.oos.p.per_year_usd)} → ${fmtUSD(YE.oos.y.per_year_usd)}/yr · DD ${fmtUSD(YE.oos.p.maxdd_usd)} → ${fmtUSD(YE.oos.y.maxdd_usd)} · from ${YE.split}`]]
+    .map(([k,v,s])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  $("yeHeadline").textContent=`Chosen on the first 60% of history (to ${YE.split}, Sharpe ${YE.is.p.sharpe} → ${YE.is.y.sharpe}) and confirmed on the untouched last 40%.`;
+}
+
+// ---------------------------------------------------------------- strategy comparison (full history, train / validation)
+const CTR=[null,10,20,30,40,50,60,70,80,90,100,110,120,130,140,150], CFL=[null,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200];
+let cmpSplit=SC.split, cmpCache={key:null};
+const STRATS=()=>[
+  {key:"1",name:"1 · Calendar only, no stops",cfg:{...PROD,trailOn:false,floorOn:false}},
+  {key:"2",name:"2 · Calendar + stops 30/40 (production)",cfg:{...PROD}},
+  {key:"2o",name:"2 · Calendar + stops, trained",cfg:null,opt:"c"},
+  {key:"3",name:"3 · Calendar + year-end + stops 30/40",cfg:{...PROD,novLeg:-1}},
+  {key:"3o",name:"3 · Calendar + year-end + stops, trained",cfg:null,opt:"y"},
+  {key:"4",name:"4 · Calendar + year-end, no stops",cfg:{...PROD,novLeg:-1,trailOn:false,floorOn:false}}];
+function stopCfg(base,tr,fl){return {...base,trailOn:tr!=null,trail:tr??30,floorOn:fl!=null,floor:fl??40};}
+function cmpCompute(){
+  const k=lowerBound(cmpSplit), key=[cmpSplit,...GLOBALS.map(g=>state[g])].join("|");
+  if(cmpCache.key===key)return cmpCache;
+  const grids={}, opt={};
+  for(const [gk,base] of [["c",{...PROD}],["y",{...PROD,novLeg:-1}]]){
+    const T=[],V=[];let best=null;
+    for(const tr of CTR){const rt=[],rv=[];for(const fl of CFL){const S=simulate(G(stopCfg(base,tr,fl)),0,NN-1,{light:true});
+      const a=+stats(S,0,k).sharpe.toFixed(2), b=+stats(S,k,Infinity).sharpe.toFixed(2);rt.push(a);rv.push(b);
+      if(!best||a>best.sh)best={tr,fl,sh:a};}T.push(rt);V.push(rv);}
+    grids[gk]={T,V};opt[gk]=best;}
+  const rows=STRATS().map(st=>{const cfg=G(st.cfg||stopCfg(st.opt==="y"?{...PROD,novLeg:-1}:{...PROD},opt[st.opt].tr,opt[st.opt].fl));
+    const S=simulate(cfg,0,NN-1,{light:true});
+    const nm=st.opt?st.name.replace("trained",`${opt[st.opt].tr??"none"}/${opt[st.opt].fl??"none"} trained`):st.name;
+    return {...st,name:nm,cfg,S,w:[stats(S,0,k),stats(S,k,Infinity),stats(S)]};});
+  cmpCache={key,k,grids,opt,rows};return cmpCache;
+}
+function renderCompare(){
+  const T=theme();$("splitDate").value=cmpSplit;$("cmpInfo").textContent="optimising…";
+  const C=cmpCompute(), k=C.k;
+  $("cmpInfo").textContent=`training ${D.d[0]} → ${D.d[k-1]} (${k} sessions) · validation ${D.d[k]} → ${D.d[NN-1]} (${NN-k} sessions)`;
+  const W=["Training","Validation","Full"], best=i=>({sh:Math.max(...C.rows.map(r=>r.w[i].sharpe)),dd:Math.max(...C.rows.map(r=>r.w[i].dd)),ret:Math.max(...C.rows.map(r=>r.w[i].ret))});
+  const B=[0,1,2].map(best), bold=(c)=>c?' style="font-weight:600"':"";
+  $("cmpTable").innerHTML=`<thead><tr><th class="l" rowspan="2">Strategy</th>${W.map(w=>`<th colspan="4" style="text-align:center;border-left:1px solid var(--line)">${w}</th>`).join("")}<th rowspan="2"></th></tr><tr>${W.map(()=>`<th style="border-left:1px solid var(--line)">Return</th><th>incl. dep.</th><th>Sharpe</th><th>Max DD</th>`).join("")}</tr></thead><tbody>`+
+    C.rows.map((r,ri)=>`<tr><td class="l">${r.name}</td>${r.w.map((s,i)=>`<td style="border-left:1px solid var(--line)"${bold(s.ret===B[i].ret)} class="${sgnCls(s.ret)}">${s.ret.toFixed(1)}%</td><td>${s.retDep.toFixed(1)}%</td><td${bold(s.sharpe===B[i].sh)}>${s.sharpe.toFixed(2)}</td><td class="neg"${bold(s.dd===B[i].dd)}>${fmtUSD(s.dd)}</td>`).join("")}<td><button data-cmpload="${ri}">Load</button></td></tr>`).join("")+"</tbody>";
+  // equity
+  const pal=[T.flat,T.muted,T.trail,T.accent,T.flip,T.short], dash=["dot","solid","dash","solid","dash","solid"];
+  const tr=C.rows.map((r,i)=>{const c=cumSeries(r.S);return {x:c.x,y:c.y,mode:"lines",name:r.name,line:{color:pal[i],width:i===3?2.4:1.5,dash:dash[i]},hovertemplate:r.name.slice(0,30)+" %{y:$,.0f}<extra></extra>"};});
+  Plotly.react($("cmpEq"),tr,baseLayout(T,{showlegend:true,hovermode:"x unified",legend:{orientation:"h",x:0,y:-0.12,font:{color:T.ink,size:11}},margin:{l:62,r:14,t:30,b:70},
+    shapes:[{type:"rect",x0:D.d[0],x1:D.d[k],yref:"paper",y0:0,y1:1,fillcolor:T.sunk,line:{width:0},layer:"below"},{type:"line",x0:D.d[k],x1:D.d[k],yref:"paper",y0:0,y1:1,line:{color:T.ink,width:1,dash:"dot"}}],
+    annotations:[titleAnn("Cumulative P&L (FX + carry, net of slippage), US$, no reinvesting · shaded = training",T),{x:D.d[k],y:.98,yref:"paper",text:" validation →",showarrow:false,xanchor:"left",font:{size:11,color:T.ink}}],
+    yaxis:{gridcolor:T.line,tickformat:"$,.2s",tickfont:{color:T.muted}},xaxis:{gridcolor:T.line,tickfont:{color:T.muted}}}),PCONF);
+  renderCmpGrid();
+  // reproduction check against Python (default split and rates only)
+  const def=cmpSplit===SC.split&&state.carryOn&&state.iCRC===SC.i_crc&&state.iUSD===SC.i_usd&&state.cost===0.325&&state.notional===1e6;
+  if(def){const pairs=[["1",SC.v["1_calendar"]],["2",SC.v["2_calendar_stops_prod"]],["3",SC.v["3_yearend_stops_prod"]],["4",SC.v["4_yearend"]],["3o",SC.v["3_yearend_stops_opt"]],["2o",SC.v["2_calendar_stops_opt"]]];
+    const ok=pairs.every(([key,py])=>{const r=C.rows.find(x=>x.key===key).w[1];return Math.abs(r.sharpe-py.sharpe)<0.006&&Math.abs(r.pyr-py.pnl_per_yr_usd)<2&&Math.abs(r.dd-py.maxdd_usd)<2;})
+      &&C.opt.y.tr===SC.opt.y.trail&&C.opt.y.fl===SC.opt.y.floor&&C.opt.c.tr===SC.opt.c.trail&&C.opt.c.fl===SC.opt.c.floor;
+    $("cmpCheck").textContent=ok?`Validation figures and trained stops match the Python build exactly ✓`:`Differs from the Python build — check the build.`;}
+  else $("cmpCheck").textContent="Settings differ from the Python run (split, rates, cost or notional), so there is no reference to check against.";
+}
+function renderCmpGrid(){
+  const T=theme(),C=cmpCache,g=C.grids[$("cmpGridStrat").value],o=C.opt[$("cmpGridStrat").value];
+  const xl=CTR.map(v=>v==null?"none":String(v)), yl=CFL.map(v=>v==null?"none":String(v));
+  const tz=g.T[0].map((_,j)=>g.T.map(r=>r[j])), vz=g.V[0].map((_,j)=>g.V.map(r=>r[j]));
+  const hm=(z,title,el)=>{const vals=z.flat(),lo=Math.min(...vals),hi=Math.max(...vals);
+    Plotly.react($(el),[{z,x:xl,y:yl,type:"heatmap",zmin:lo,zmax:hi,colorscale:[[0,T.surface],[1,T.accent]],xgap:1,ygap:1,hovertemplate:"trail %{x} · floor %{y}<br>Sharpe %{z:.2f}<extra></extra>",colorbar:{tickfont:{color:T.muted},outlinewidth:0,thickness:9}},
+      {x:[o.tr==null?"none":String(o.tr)],y:[o.fl==null?"none":String(o.fl)],mode:"markers",marker:{symbol:"circle-open",size:14,color:T.ink,line:{width:2}},hoverinfo:"skip"}],
+      baseLayout(T,{annotations:[titleAnn(title,T)],margin:{l:48,r:8,t:30,b:40},xaxis:{type:"category",tickfont:{color:T.muted,size:9.5},title:{text:"trailing stop, bps",font:{size:10.5}}},yaxis:{type:"category",tickfont:{color:T.muted,size:9.5},title:{text:"hard floor, bps",font:{size:10.5}}}}),PCONF);};
+  hm(tz,"Training Sharpe (what the optimiser sees)","cmpGridTrain");hm(vz,"Validation Sharpe (held out)","cmpGridVal");
+}
+$("cmpGridStrat").addEventListener("change",()=>hasPlotly()&&cmpCache.key&&renderCmpGrid());
+$("splitDate").addEventListener("change",e=>{const v=e.target.value;if(!v)return;const k=lowerBound(v);if(k<100||k>NN-100)return;cmpSplit=D.d[k];renderCompare();});
+$("split60").addEventListener("click",()=>{cmpSplit=SC.split;renderCompare();});
+$("cmpTable").addEventListener("click",e=>{const b=e.target.closest("button[data-cmpload]");if(!b)return;const r=cmpCache.rows[+b.dataset.cmpload];
+  const w={start:state.start,end:state.end};GLOBALS.forEach(k=>w[k]=state[k]);state={...r.cfg,...w};writeControls();run();});
+
+// ---------------------------------------------------------------- add-on comparison
+function addonVariants(){
+  const s=state, fs=s.trailOn?s.trail:30, ff=s.floorOn?s.floor:40;
+  return [
+    ["Your settings",{...s}],
+    ["Production · trail 30 / floor 40 · flat",G(PROD)],
+    ["Year-end · stay short after the Nov deadline",{...s,novLeg:-1}],
+    ["Year-end · flat after the Nov deadline",{...s,novLeg:0}],
+    ["Year-end · stay short + flat Dec short window",{...s,novLeg:-1,decShort:0}],
+    ["Calendar only, no stops",{...s,trailOn:false,floorOn:false,tpOn:false}],
+    ["Your stops · go flat",{...s,action:"flat"}],
+    ["Your stops · flip on trailing",{...s,action:"flip",flipOnTrail:true,flipOnFloor:false,flipOnTp:false,fTrailOn:false,fFloorOn:false}],
+    ["Your stops · flip on floor",{...s,action:"flip",flipOnTrail:false,flipOnFloor:true,flipOnTp:false,fTrailOn:false,fFloorOn:false}],
+    ["Your stops · flip on any stop",{...s,action:"flip",flipOnTrail:true,flipOnFloor:true,flipOnTp:true,fTrailOn:false,fFloorOn:false}],
+    ["Flip on any stop · flipped leg has same stops",{...s,action:"flip",flipOnTrail:true,flipOnFloor:true,flipOnTp:true,fTrailOn:true,fTrail:fs,fFloorOn:true,fFloor:ff}],
+    ["Flip on any stop · half size",{...s,action:"flip",flipOnTrail:true,flipOnFloor:true,flipOnTp:true,flipSize:.5}],
+    ["Trailing only",{...s,floorOn:false}],
+    ["Floor only",{...s,trailOn:false}],
+    ["Long leg only",{...s,longOn:true,shortOn:false}],
+    ["Short leg only",{...s,longOn:false,shortOn:true}],
+    ["Short window − 1",{...s,pre:Math.max(1,s.pre-1)}],
+    ["Short window + 1",{...s,pre:s.pre+1}],
+  ];
+}
+function renderAddons(){
+  const V=addonVariants(), b=stats(BASE);
+  const R=V.map(([n,c])=>[n,c,stats(simulate(c,win.i0,win.i1,{light:true}))]);
+  const best=k=>Math.max(...R.map(r=>r[2][k]));
+  const bS=best("sharpe"),bP=best("pyr");
+  $("addonTable").innerHTML=`<thead><tr><th class="l">Variant</th><th>P&L / yr</th><th>vs prod</th><th>Total</th><th>Sharpe</th><th>Max DD</th><th>P&L/yr ÷ DD</th><th>Trades</th><th>Hit</th><th>PF</th><th>RT / yr</th><th></th></tr></thead><tbody>`+
+    R.map(([n,c,s],i)=>`<tr${i===0?' class="cur"':""}><td class="l">${n}</td><td class="${sgnCls(s.pyr)}"${s.pyr===bP?' style="font-weight:600"':""}>${fmtUSD(s.pyr)}</td><td class="${sgnCls(s.pyr-b.pyr)}">${fmtSigned(s.pyr-b.pyr)}</td><td>${fmtUSD(s.total)}</td><td${s.sharpe===bS?' style="font-weight:600"':""}>${fmtN(s.sharpe)}</td><td class="neg">${fmtUSD(s.dd)}</td><td>${fmtN(s.calmar)}</td><td>${s.trades}</td><td>${s.hit.toFixed(0)}%</td><td>${fmtN(s.pf)}</td><td>${s.rt.toFixed(1)}</td><td>${i?`<button data-load="${i}">Load</button>`:""}</td></tr>`).join("")+"</tbody>";
+}
+$("addonTable").addEventListener("click",e=>{const bt=e.target.closest("button[data-load]");if(!bt)return;const c=addonVariants()[+bt.dataset.load][1];
+  Object.assign(state,c);writeControls();run();});
+
+// ---------------------------------------------------------------- sweep
+const TR_G=[null,10,15,20,25,30,40,50,60,70,80,100,120], FL_G=[null,20,30,40,50,60,70,80,100,120,150];
+function renderSweep(){
+  const T=theme(), met=$("sweepMetric").value;
+  const Z=FL_G.map(fl=>TR_G.map(tr=>{const c={...state,trailOn:tr!=null,trail:tr??state.trail,floorOn:fl!=null,floor:fl??state.floor};const s=stats(simulate(c,win.i0,win.i1,{light:true}));
+    return met==="dd"?s.dd:met==="calmar"?(isFinite(s.calmar)?s.calmar:null):s[met];}));
+  const xl=TR_G.map(v=>v==null?"none":String(v)), yl=FL_G.map(v=>v==null?"none":String(v));
+  const fmt=v=>v==null?"":met==="pyr"||met==="dd"?(v/1e3).toFixed(0)+"k":v.toFixed(2);
+  const ann=[];
+  const mark=(tr,fl,label,col)=>{const xi=TR_G.indexOf(tr),yi=FL_G.indexOf(fl);if(xi<0||yi<0)return;ann.push({x:xl[xi],y:yl[yi],text:label,showarrow:false,yshift:13,font:{size:9.5,color:col}});};
+  mark(30,40,"prod",T.ink);mark(state.trailOn?state.trail:null,state.floorOn?state.floor:null,"you",T.accent);
+  Plotly.react($("sweepChart"),[{z:Z,x:xl,y:yl,type:"heatmap",colorscale:[[0,T.bad],[.5,T.surface],[1,T.good]],xgap:2,ygap:2,
+    text:Z.map(r=>r.map(fmt)),texttemplate:"%{text}",textfont:{size:10.5,color:T.ink},hovertemplate:"trail %{x} · floor %{y}<br>%{text}<extra></extra>",
+    colorbar:{tickfont:{color:T.muted},outlinewidth:0,thickness:10}}],
+    baseLayout(T,{annotations:[titleAnn(`${$("sweepMetric").selectedOptions[0].text} by primary-leg trailing stop × hard floor (bps)`,T),...ann],margin:{l:54,r:10,t:30,b:44},
+      xaxis:{type:"category",tickfont:{color:T.muted},title:{text:"trailing stop, bps",font:{size:10.5}}},yaxis:{type:"category",tickfont:{color:T.muted},title:{text:"hard floor, bps",font:{size:10.5}}}}),PCONF);
+  const el=$("sweepChart");if(!el._hooked){el._hooked=true;el.on("plotly_click",ev=>{const p=ev.points[0];const tr=TR_G[xl.indexOf(p.x)],fl=FL_G[yl.indexOf(p.y)];
+    state.trailOn=tr!=null;if(tr!=null)state.trail=tr;state.floorOn=fl!=null;if(fl!=null)state.floor=fl;writeControls();run();});}
+}
+$("sweepMetric").addEventListener("change",()=>hasPlotly()&&renderSweep());
+
+// ---------------------------------------------------------------- years
+function renderYears(){
+  const rows={};
+  const add=(S,key)=>{for(let j=0;j<S.net.length;j++){const y=D.d[S.i0+S.idx[j]].slice(0,4);(rows[y]=rows[y]||{a:0,b:0,c:0,n:0});rows[y][key]+=S.net[j];if(key==="a")rows[y].n++;}};
+  add(SIM,"a");add(BASE,"b");add(CALONLY,"c");
+  const tc={};for(const g of SIM.legs){const y=D.d[g.entryIdx].slice(0,4);(tc[y]=tc[y]||{n:0,w:0,f:0});tc[y].n++;if(g.pnl>0)tc[y].w++;if(g.kind==="flip")tc[y].f++;}
+  const ys=Object.keys(rows).sort();
+  $("yearTable").innerHTML=`<thead><tr><th class="l">Year</th><th>Sessions</th><th>Your settings</th><th>Production</th><th>Difference</th><th>Calendar only</th><th>Legs</th><th>Flipped legs</th><th>Hit</th></tr></thead><tbody>`+
+    ys.map(y=>{const r=rows[y],t=tc[y]||{n:0,w:0,f:0};return `<tr><td class="l">${y}</td><td>${r.n}</td><td class="${sgnCls(r.a)}">${fmtSigned(r.a)}</td><td class="${sgnCls(r.b)}">${fmtSigned(r.b)}</td><td class="${sgnCls(r.a-r.b)}">${fmtSigned(r.a-r.b)}</td><td class="${sgnCls(r.c)}">${fmtSigned(r.c)}</td><td>${t.n}</td><td>${t.f}</td><td>${t.n?(t.w/t.n*100).toFixed(0)+"%":"—"}</td></tr>`;}).join("")+"</tbody>";
+}
+
+// ---------------------------------------------------------------- schedule
+$("dataSpan").textContent=`${META.first} to ${META.last} · ${META.source}`;
+function renderSched(){
+  const fmtD=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+  const ye=META.schedule, pr=new Set(META.schedule_prod.map(r=>r.date+r.to)), yset=new Set(ye.map(r=>r.date+r.to));
+  const rows=[...ye.map(r=>({...r,k:pr.has(r.date+r.to)?"both":"ye"})),...META.schedule_prod.filter(r=>!yset.has(r.date+r.to)).map(r=>({...r,k:"prod"}))]
+    .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  $("schedIntro").innerHTML=`Upcoming switch dates after the last session in the data (${fmtD(META.last)}). The <b>year-end variant</b> skips the long leg after the November deadline and stays short until the December deadline; rows marked "production only" are the two switches it drops.`;
+  $("schedTable").innerHTML=`<thead><tr><th class="l">Switch date (trade at VWAP)</th><th class="l">Switch</th><th>Trade per $1M</th><th class="l">Applies to</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr${r.k==="prod"?' style="opacity:.55"':''}><td class="l">${fmtD(r.date)}</td><td class="l">${r.to==="short"?"Long → <b>Short</b> USD":"Short → <b>Long</b> USD"}</td><td>${r.to==="short"?"Sell":"Buy"} USD 2M</td><td class="l">${r.k==="both"?"both":r.k==="ye"?"year-end variant only":"production only"}</td></tr>`).join("")+"</tbody>";
+}
+
+// ---------------------------------------------------------------- tabs & wiring
+let activeTab="compare";
+function renderActiveTab(){if(!hasPlotly())return;({compare:renderCompare,after:renderAfter,season:renderSeason,yearend:renderYearEnd,addons:renderAddons,sweep:renderSweep,years:renderYears,sched:renderSched})[activeTab]?.();}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;activeTab=b.dataset.tab;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".tabpane").forEach(p=>p.hidden=p.dataset.pane!==activeTab);
+  if(activeTab==="years"||activeTab==="addons"||activeTab==="sched")renderActiveTab();else requestAnimationFrame(renderActiveTab);
+  try{localStorage.setItem("usdcrc-lab-tab2",activeTab);}catch(e){}});
+
+let tmr=null;const schedule=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{selectedLeg=null;run();},90);};
+document.querySelector("aside.controls").addEventListener("input",e=>{if(e.target.matches("input[type=date]"))return;schedule();});
+document.querySelector("aside.controls").addEventListener("change",e=>{if(e.target.matches("input[type=date]")){
+  state.start=$("start").value;state.end=$("end").value;applyStateWindow();priceRange=null;document.querySelectorAll("#winBtns button").forEach(b=>b.classList.remove("on"));schedule();}});
+$("winBtns").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setWindowYears(+b.dataset.y);priceRange=null;
+  document.querySelectorAll("#winBtns button").forEach(x=>x.classList.toggle("on",x===b));writeControls();schedule();});
+$("actFlat").addEventListener("click",()=>{state.action="flat";writeControls();schedule();});
+$("actFlip").addEventListener("click",()=>{state.action="flip";writeControls();schedule();});
+$("allMonths").addEventListener("click",()=>{for(let m=1;m<=12;m++)$("m"+m).checked=true;schedule();});
+$("reset").addEventListener("click",()=>{const w={start:state.start,end:state.end};GLOBALS.forEach(k=>w[k]=state[k]);state={...PROD,...w};writeControls();schedule();});
+const PRESETS={prod:{},yearEnd:{novLeg:-1},yearEndNoStops:{novLeg:-1,trailOn:false,floorOn:false},yearEndOpt:{novLeg:-1,trail:SC.opt.y.trail??30,trailOn:SC.opt.y.trail!=null,floor:SC.opt.y.floor??40,floorOn:SC.opt.y.floor!=null},yearEndFlat:{novLeg:0},noexit:{trailOn:false,floorOn:false},flipTrail:{action:"flip",flipOnTrail:true,flipOnFloor:false},flipFloor:{action:"flip",flipOnTrail:false,flipOnFloor:true},
+  flipAny:{action:"flip",flipOnTrail:true,flipOnFloor:true},flipProt:{action:"flip",flipOnTrail:true,flipOnFloor:true,fTrailOn:true,fFloorOn:true},
+  longOnly:{shortOn:false},shortOnly:{longOn:false}};
+$("preset").addEventListener("change",e=>{const p=PRESETS[e.target.value];if(!p)return;const w={start:state.start,end:state.end};GLOBALS.forEach(k=>w[k]=state[k]);
+  state={...PROD,...w,...p};e.target.value="";writeControls();schedule();});
+
+function rerenderCharts(){if(!hasPlotly()||!SIM)return;renderPrice();renderEquity();renderActiveTab();}
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",rerenderCharts);
+new MutationObserver(rerenderCharts).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+// ---------------------------------------------------------------- boot
+buildMonthChips();
+$("metaData").textContent=`${D.d[0]} → ${D.d[NN-1]}`;
+applyStateWindow();
+try{const t=localStorage.getItem("usdcrc-lab-tab2");if(t&&document.querySelector(`#tabs button[data-tab="${t}"]`))activeTab=t;}catch(e){}
+document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.tab===activeTab));
+document.querySelectorAll(".tabpane").forEach(p=>p.hidden=p.dataset.pane!==activeTab);
+if(!state.start)document.querySelector('#winBtns button[data-y="0"]').classList.add("on");
+writeControls();
+// reproduce the Python reference
+(function(){const i0=lowerBound(REF.start),i1=upperIdx(REF.end);const c={...PROD,carryOn:false};const s=stats(simulate(c,i0,i1,{light:true}));
+  const ok=Math.abs(s.pyr-REF.t30f40.per_year_usd)<2&&Math.abs(s.sharpe-REF.t30f40.sharpe)<0.006;
+  const y=stats(simulate({...PROD,carryOn:false,novLeg:-1},i0,i1,{light:true})), Y=REF.yearend;
+  const ok2=Math.abs(y.pyr-Y.per_year_usd)<2&&Math.abs(y.sharpe-Y.sharpe)<0.006;
+  $("checkLine").textContent=`production ${fmtUSD(s.pyr)}/yr, Sharpe ${s.sharpe.toFixed(2)} here vs ${fmtUSD(REF.t30f40.per_year_usd)}/yr, Sharpe ${REF.t30f40.sharpe} in Python${ok?" ✓":" — mismatch"}; year-end variant ${fmtUSD(y.pyr)}/yr, Sharpe ${y.sharpe.toFixed(2)} vs ${fmtUSD(Y.per_year_usd)}/yr, Sharpe ${Y.sharpe}${ok2?" ✓":" — mismatch"}`;})();
+run();
+if(!hasPlotly()){$("priceChart").innerHTML='<div class="loading">The chart library did not load. Tables and the scoreboard still work; reload to try the charts again.</div>';}
+</script>
