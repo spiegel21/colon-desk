@@ -53,35 +53,90 @@ class _Resp(io.BytesIO):
         return False
 
 
-def test_bccr_client_parses_series(monkeypatch, tmp_path):
+def _fake_table(old):
     days = pd.bdate_range("2026-06-15", "2026-06-24")
     vw = {d: 453.0 + i * 0.1 for i, d in enumerate(days)}
-    old = pd.read_csv(build.DATA / "monex.csv", parse_dates=["date"])
     for d in days:
         if d in set(old.date):
             vw[d] = float(old.loc[old.date == d, "vwap"].iloc[0])
     vals = {"3439": vw, "3436": {d: v - 1 for d, v in vw.items()}, "3437": {d: v + 1 for d, v in vw.items()},
-            "3446": {d: 2e7 for d in days}, "3441": {d: 50 for d in days}}
+            "3446": dict.fromkeys(days, 2e7), "3441": dict.fromkeys(days, 50), "3434": dict.fromkeys(days, 1.0)}
+    return days, vals
+
+
+def _table_body(vals):
+    inds = [{"codigoIndicador": c, "nombreIndicador": c,
+             "series": [{"fecha": f"{d.date()}T00:00:00", "valorDatoPorPeriodo": v} for d, v in s.items()]}
+            for c, s in vals.items()]
+    return {"estado": True, "mensaje": "ok", "datos": [{"titulo": "MONEX", "indicadores": inds}]}
+
+
+def test_bccr_one_table_request_and_overlap_check(monkeypatch, tmp_path):
+    old = pd.read_csv(build.DATA / "monex.csv", parse_dates=["date"])
+    days, vals = _fake_table(old)
     seen = []
 
     def fake_urlopen(req, timeout=0):
         seen.append(req)
-        code = req.full_url.split("/indicadoresEconomicos/")[1].split("/")[0]
-        series = [{"fecha": f"{d.date()}T00:00:00", "valorDatoPorPeriodo": v} for d, v in vals[code].items()]
-        body = {"estado": True, "mensaje": "ok", "datos": [{"codigoIndicador": code, "series": series}]}
-        return _Resp(json.dumps(body).encode())
+        return _Resp(json.dumps(_table_body(vals)).encode())
 
     monkeypatch.setattr(bccr.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setenv("BCCR_TOKEN", "t0k")
     path = tmp_path / "monex.csv"
     old.to_csv(path, index=False, date_format="%Y-%m-%d")
-    msg = bccr.update(path)
+    msg = bccr.update(path, dashboard=tmp_path / "none.json")
     new = pd.read_csv(path, parse_dates=["date"])
     assert new.date.max() == days[-1] and "3 new session" in msg
+    assert len(seen) == 1 and "/cuadro/219/series" in seen[0].full_url
     assert seen[0].get_header("Authorization") == "Bearer t0k"
     assert "fechaInicio=2026%2F05%2F05" in seen[0].full_url
 
-    vals["3439"] = {d: v + 5 for d, v in vw.items()}           # wrong code -> refuse
+    # a second run within the hour does not call the API again
+    assert "skipped" in bccr.update(path, dashboard=tmp_path / "none.json") and len(seen) == 1
+
+    vals["3439"] = {d: v + 5 for d, v in vals["3439"].items()}           # wrong code -> refuse
     old.to_csv(path, index=False, date_format="%Y-%m-%d")
     with pytest.raises(bccr.BCCRError, match="differs"):
-        bccr.update(path)
+        bccr.update(path, dashboard=tmp_path / "none.json", force=True)
+
+
+def test_bccr_backs_off_on_429(monkeypatch, tmp_path):
+    old = pd.read_csv(build.DATA / "monex.csv", parse_dates=["date"])
+    _, vals = _fake_table(old)
+    calls, waits = [], []
+
+    def fake_urlopen(req, timeout=0):
+        calls.append(1)
+        if len(calls) <= 2:
+            raise bccr.urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {"Retry-After": "45"}, None)
+        return _Resp(json.dumps(_table_body(vals)).encode())
+
+    monkeypatch.setattr(bccr.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(bccr, "_sleep", waits.append)
+    monkeypatch.setenv("BCCR_TOKEN", "t0k")
+    path = tmp_path / "monex.csv"
+    old.to_csv(path, index=False, date_format="%Y-%m-%d")
+    assert "new session" in bccr.update(path, dashboard=tmp_path / "none.json")
+    assert waits == [45, 45]                                    # honours Retry-After (> 10 s, 30 s)
+
+    calls.clear()
+    monkeypatch.setattr(bccr.urllib.request, "urlopen", lambda req, timeout=0: (_ for _ in ()).throw(
+        bccr.urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, None)))
+    with pytest.raises(bccr.BCCRError, match="rate-limiting"):
+        bccr.update(path, dashboard=tmp_path / "none.json", force=True)
+
+
+def test_dashboard_json_needs_no_api(monkeypatch, tmp_path):
+    old = pd.read_csv(build.DATA / "monex.csv", parse_dates=["date"])
+    rows = [[str(d.date()), 0, v + 1, v - 1, 0, v, 2e7, 40] for d, v in
+            zip(old.date.tail(5), old.vwap.tail(5), strict=True)]
+    rows.append(["2026-06-22", 0, 455.0, 453.0, 0, 454.0, 2e7, 40])
+    js = tmp_path / "series.json"
+    js.write_text(json.dumps({"series": {"monex": {
+        "cols": ["date", "open", "high", "low", "close", "vwap", "volume", "trades"], "d": rows}}}))
+    monkeypatch.setattr(bccr.urllib.request, "urlopen", lambda *a, **k: pytest.fail("API called"))
+    monkeypatch.delenv("BCCR_TOKEN", raising=False)
+    path = tmp_path / "monex.csv"
+    old.to_csv(path, index=False, date_format="%Y-%m-%d")
+    assert "Dashboard data" in bccr.update(path, dashboard=js)
+    assert pd.read_csv(path).date.iloc[-1] == "2026-06-22"

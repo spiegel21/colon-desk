@@ -50,7 +50,7 @@ charts won't draw.
 The client calls
 
 ```
-GET https://apim.bccr.fi.cr/SDDE/api/Bccr.GE.SDDE.Publico.Indicadores.API/indicadoresEconomicos/{code}/series
+GET https://apim.bccr.fi.cr/SDDE/api/Bccr.GE.SDDE.Publico.Indicadores.API/cuadro/219/series
     ?fechaInicio=yyyy/mm/dd&fechaFin=yyyy/mm/dd&idioma=ES
 Authorization: Bearer <token>
 ```
@@ -65,10 +65,16 @@ These are the indicators it reads, from table 219, "Resumen de negociación en M
 | 3446 | Amount traded (USD) |
 | 3441 | Number of trades |
 
-Days with no trades are dropped. Each run downloads from 45 days before the last
-stored session and checks the overlap against the stored VWAP. If the two
-disagree by more than 0.05 CRC, it stops rather than mix series. That can happen
-if BCCR renumbers the indicators; fix it by setting the codes explicitly, e.g.
+Where new sessions come from, in order:
+
+1. The dashboard's `site/data/series.json` (written by `../fetch.py`), when it is at least
+   as recent as `data/monex.csv`. No API call; this is what the daily deploy uses.
+2. One request for the whole table 219 (not one per indicator), at most once an hour
+   (`--refresh` forces it). On HTTP 429 it waits for `Retry-After`, or 10 → 30 → 60 → 120 s.
+
+Days with no trades are dropped. New data overlapping the stored history must
+match its VWAP to within 0.05 CRC, or the update stops rather than mix series; if
+BCCR renumbers the indicators, set
 `BCCR_MONEX_CODES="vwap=3439,low=3436,high=3437,volume=3446,trades=3441"`.
 
 If the API is down or the token is missing, the lab still builds from the data

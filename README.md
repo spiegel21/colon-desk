@@ -31,6 +31,9 @@ python3 -m http.server -d site 8000   # open http://localhost:8000
 - **CORS is locked to `sdd.bccr.fi.cr`** — a browser page on any other origin cannot call the
   API. That is why data is fetched server-side (Action) and served as static JSON.
 - The WAF returns an nginx **403 for the `python-requests` User-Agent**; `fetch.py` sends its own.
+- **Rate limit:** the gateway answers `429 Too Many Requests` after roughly 15 requests in
+  30 s from one token. `fetch.py` spaces its ~50 requests 2.5 s apart and, on a 429, waits for
+  `Retry-After` (or 15 → 30 → 60 → 120 s) before retrying.
 - Full history in one call is fine (~1 s for 27 years of daily data); `cuadro/{n}/series`
   returns every indicator of a table at once (MONEX table 219 ≈ 7 MB).
 - Daily series include weekends (carried forward) — `fetch.py` drops Sat/Sun; MONEX keeps only
